@@ -119,18 +119,12 @@
 
 <script>
 /* =========================================================
-   1) COLLE ICI LA CONFIG DE TON PROJET FIREBASE
-   (Console Firebase > Paramètres du projet > Tes applications > Config)
+   1) PROJET FIREBASE
+   L'appli cherche seule la Realtime Database du projet.
+   Si besoin, colle son adresse exacte dans DATABASE_URL.
    ========================================================= */
-const firebaseConfig = {
-  apiKey: "COLLE_TA_CLE_ICI",
-  authDomain: "",
-  databaseURL: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
-};
+const PROJECT_ID = "oscar-2026-90637";
+const DATABASE_URL = "";
 
 /* =========================================================
    2) CATÉGORIES PROPOSÉES À LA CRÉATION D'UNE ROOM
@@ -244,19 +238,35 @@ let showLive = true;
 let lastReveal = store("oscars_lastReveal") || "";
 
 /* ---------- Démarrage ---------- */
-const configMissing = !firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith("COLLE") || !firebaseConfig.databaseURL;
-if(configMissing){
-  root.append(h("div",{class:"card"},
-    h("h2",null,"Firebase n'est pas encore branché"),
-    h("p",{class:"small"},"Colle la configuration de ton projet Firebase en haut du fichier index.html (bloc « firebaseConfig »), avec le champ databaseURL rempli, puis recharge la page.")));
-} else {
-  try{
-    firebase.initializeApp(firebaseConfig);
-    db = firebase.database();
-    boot();
-  }catch(e){
-    root.append(h("div",{class:"card"}, h("h2",null,"Erreur Firebase"), h("p",{class:"small"}, String(e.message||e))));
+async function findDatabase(){
+  const n = PROJECT_ID + "-default-rtdb";
+  const urls = DATABASE_URL ? [DATABASE_URL.replace(/\/+$/,"")] : [
+    `https://${n}.europe-west1.firebasedatabase.app`,
+    `https://${n}.firebaseio.com`,
+    `https://${n}.asia-southeast1.firebasedatabase.app`];
+  const res = await Promise.all(urls.map(async u => {
+    try{ return {u, s:(await fetch(u + "/rooms/TEST.json")).status}; }catch(e){ return {u, s:0}; }
+  }));
+  const ok = res.find(x=>x.s===200); if(ok) return {url:ok.u};
+  if(res.some(x=>x.s===401||x.s===403)) return {err:"rules"};
+  return {err: res.every(x=>x.s===0) ? "net" : "none"};
+}
+async function start(){
+  root.textContent = "";
+  root.append(h("p",{class:"center small"},"Connexion…"));
+  const f = await findDatabase();
+  root.textContent = "";
+  if(f.url){
+    try{ firebase.initializeApp({projectId:PROJECT_ID, databaseURL:f.url}); db = firebase.database(); boot(); return; }
+    catch(e){ f.err = "sdk"; }
   }
+  const msg = {
+    rules:["La base refuse l'accès","La base existe, mais ses règles bloquent les votes. Dans Firebase : Realtime Database > Règles."],
+    none:["Base introuvable","La Realtime Database du projet n'existe pas encore (attention, ce n'est pas Firestore)."],
+    net:["Pas de connexion","Vérifie ton réseau, puis réessaie."],
+    sdk:["Chargement incomplet","Recharge la page."]}[f.err];
+  root.append(h("div",{class:"card"}, h("h2",null,msg[0]), h("p",{class:"small"},msg[1]),
+    h("button",{class:"btn",onclick:()=>location.reload()},"Réessayer")));
 }
 
 function boot(){
@@ -289,8 +299,9 @@ function renderHome(prefillCode){
       if(!snap.exists()){ err.textContent = "Aucune room avec ce code."; joinBtn.disabled=false; return; }
       store("oscars_name", n);
       await db.ref(`rooms/${c}/players/${vid}`).set({name:n, at:Date.now()});
-      store("oscars_session", JSON.stringify({code:c, admin:false}));
-      connect(c, false);
+      const adm = !!store("oscars_adminKey_"+c);
+      store("oscars_session", JSON.stringify({code:c, admin:adm}));
+      connect(c, adm);
     }catch(e){ err.textContent = "Connexion impossible : " + (e.message||e); joinBtn.disabled=false; }
   }},"Rejoindre");
 
@@ -585,6 +596,7 @@ function confetti(){
     setTimeout(()=>c.remove(), 5500);
   }
 }
+start();
 </script>
 </body>
 </html>
