@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0a07">
+<title>Les Oscars de la bande – Vote</title>
+<style>
+  :root{
+    --bg:#0c0a07; --card:#17130d; --card2:#211b12; --line:#3a2f1d;
+    --gold:#d9b25f; --gold2:#f3d58c; --text:#f4ecdb; --muted:#a8997c;
+    --red:#b8312f; --green:#4caf7a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  body{min-height:100vh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    background:radial-gradient(ellipse at top,#2a1f0e 0%,var(--bg) 60%)}
+  .wrap{max-width:560px;margin:0 auto;padding:20px 16px 60px}
+  h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;letter-spacing:.04em;
+    text-align:center;color:var(--gold2);margin:10px 0 4px;font-size:30px}
+  .sub{text-align:center;color:var(--muted);margin:0 0 22px;font-size:14px;letter-spacing:.15em;text-transform:uppercase}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}
+  .card h2{margin:0 0 12px;font-size:17px;color:var(--gold2);font-weight:600}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 6px}
+  input,textarea{width:100%;background:var(--card2);color:var(--text);border:1px solid var(--line);
+    border-radius:12px;padding:14px;font-size:17px;font-family:inherit}
+  input:focus,textarea:focus{outline:none;border-color:var(--gold)}
+  textarea{min-height:55vh;font-size:15px;line-height:1.45}
+  button{font:inherit;cursor:pointer;border:none;border-radius:12px;padding:14px 16px;font-size:16px;font-weight:600}
+  .btn{width:100%;background:linear-gradient(180deg,var(--gold2),var(--gold));color:#2a1d05;margin-top:12px}
+  .btn.ghost{background:transparent;color:var(--gold2);border:1px solid var(--gold)}
+  .btn.dark{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .btn.red{background:var(--red);color:#fff}
+  .row{display:flex;gap:10px}
+  .row > *{flex:1}
+  .small{font-size:13px;color:var(--muted)}
+  .code{font-family:Georgia,serif;font-size:44px;letter-spacing:.25em;text-align:center;color:var(--gold2);margin:4px 0}
+  .pill{display:inline-block;padding:4px 10px;border-radius:99px;font-size:12px;background:var(--card2);border:1px solid var(--line);color:var(--muted);margin:3px 3px 0 0}
+  .pill.ok{border-color:var(--green);color:var(--green)}
+  .cat{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+  .cat:first-of-type{border-top:none}
+  .cat .name{flex:1;font-size:15px}
+  .cat button{padding:9px 12px;font-size:14px;width:auto;margin:0}
+  .cat.live .name{color:var(--gold2);font-weight:700}
+  .tag{font-size:11px;padding:3px 7px;border-radius:6px;background:var(--card2);color:var(--muted);white-space:nowrap}
+  .tag.live{background:var(--gold);color:#2a1d05}
+  .tag.done{color:var(--green)}
+  .nominee{width:100%;text-align:left;background:var(--card2);color:var(--text);border:1px solid var(--line);
+    margin:8px 0;padding:16px;font-weight:500;font-size:16px;display:flex;gap:12px;align-items:center}
+  .nominee .dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--muted);flex:none}
+  .nominee.sel{border-color:var(--gold);background:#2c2312}
+  .nominee.sel .dot{border-color:var(--gold);background:var(--gold);box-shadow:inset 0 0 0 4px #2c2312}
+  .catTitle{font-family:Georgia,serif;font-size:24px;color:var(--gold2);text-align:center;margin:4px 0 14px;line-height:1.25}
+  .bar{margin:10px 0}
+  .bar .lbl{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-bottom:5px}
+  .bar .track{height:12px;background:var(--card2);border-radius:99px;overflow:hidden}
+  .bar .fill{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));border-radius:99px;transition:width .5s}
+  .bar.win .lbl{color:var(--gold2);font-weight:700}
+  .center{text-align:center}
+  .err{color:#ff8a80;font-size:14px;margin-top:8px;min-height:1em}
+  .waiting{font-size:60px;text-align:center;margin:20px 0 6px;animation:float 3s ease-in-out infinite}
+  @keyframes float{50%{transform:translateY(-8px)}}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+  .toolbar button{flex:1;min-width:120px;margin:0}
+  /* révélation */
+  #reveal{position:fixed;inset:0;background:radial-gradient(circle at center,#3b2a0c 0%,#000 75%);
+    display:none;flex-direction:column;align-items:center;justify-content:center;padding:30px;z-index:50;text-align:center}
+  #reveal.on{display:flex}
+  #reveal .goes{font-family:Georgia,serif;font-style:italic;font-size:24px;color:var(--muted);opacity:0;animation:fade 1s .2s forwards}
+  #reveal .cname{font-size:14px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:24px}
+  #reveal .winner{font-family:Georgia,serif;font-size:34px;color:var(--gold2);margin-top:22px;opacity:0;transform:scale(.6);line-height:1.25}
+  #reveal .winner.show{animation:pop .8s cubic-bezier(.2,1.6,.4,1) forwards}
+  #reveal .trophy{font-size:80px;opacity:0}
+  #reveal .trophy.show{animation:fade .6s forwards}
+  #reveal .btn{max-width:260px;opacity:0}
+  #reveal .btn.show{animation:fade .6s forwards}
+  @keyframes fade{to{opacity:1}}
+  @keyframes pop{to{opacity:1;transform:scale(1)}}
+  .confetti{position:fixed;top:-20px;width:8px;height:14px;z-index:51;pointer-events:none;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+  #modal{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;z-index:40;overflow:auto}
+  #modal.on{display:block}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <h1>🏆 Les Oscars de la bande</h1>
+  <p class="sub">Vote en direct</p>
+  <div id="root"></div>
+</div>
+
+<div id="modal"><div class="wrap">
+  <div class="card">
+    <h2>Catégories et nominés</h2>
+    <p class="small">Une catégorie par ligne, puis ses nominés en dessous, chacun sur sa ligne en commençant par un tiret « - ».</p>
+    <textarea id="catText" spellcheck="false"></textarea>
+    <div class="err" id="catErr"></div>
+    <div class="row">
+      <button class="btn dark" id="catCancel">Annuler</button>
+      <button class="btn" id="catSave">Enregistrer</button>
+    </div>
+  </div>
+</div></div>
+
+<div id="reveal">
+  <div class="cname" id="rvCat"></div>
+  <div class="goes">And the Oscar goes to…</div>
+  <div class="trophy" id="rvTrophy">🏆</div>
+  <div class="winner" id="rvWinner"></div>
+  <button class="btn" id="rvClose">Continuer</button>
+</div>
+
+<!-- Firebase (Realtime Database) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+<script>
+/* =========================================================
+   1) COLLE ICI LA CONFIG DE TON PROJET FIREBASE
+   (Console Firebase > Paramètres du projet > Tes applications > Config)
+   ========================================================= */
+const firebaseConfig = {
+  apiKey: "COLLE_TA_CLE_ICI",
+  authDomain: "",
+  databaseURL: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: ""
+};
+
+/* =========================================================
+   2) CATÉGORIES PROPOSÉES À LA CRÉATION D'UNE ROOM
+   (modifiables ensuite directement dans l'appli, écran admin)
+   ========================================================= */
+const DEFAULT_CATEGORIES = `Meilleur snap 2026
+- Nochy en Charlie Chaplin
+- La 3e jambe de Paul sur le pif de Nono
+- Le caca de Carl à Dax
+
+Meilleure soirée 2026
+- Savaya / Dax avec les darons
+- Anniv de Noah
+- 11 Novembre
+
+Meilleure anecdote 2026 (hors Bali)
+- Nochy qui pisse dans la salle de bain
+- Carl qui passe derrière le gosse et le mari
+- Val qui part vendre des huîtres sans avoir dormi
+
+Meilleure anecdote de Bali
+- Finir dans le carré d'un des plus gros beach clubs du monde
+- Coco et le seau de pisse
+- Coco enfermé dans les toilettes de l'Omma Club
+
+Meilleure anecdote de Dax 2026
+- Les Américains de Nosh
+- La meuf de Matteo en affiche officielle des Ferias
+- La crotte de Carl
+
+Pire conquête en boîte 2026
+- Paul aux Sables
+- La conquête de Nosh au mardi apéro
+- Coco et sa coquine de Dax
+
+Anecdote sexuelle la plus drôle
+- Paul et la Balinaise
+- Puta Palma
+- Carl et la MILF
+
+Meilleur texto/vocal 2026
+- Le vocal de Nono du 5 avril
+- Nosh : « ah tu peux te mettre à 4 pattes c'est cool »
+- 16/01 : Nochy ne capte pas la 4G !!
+
+Plus gros chat noir 2026
+- Carlito avec le Genaille
+- Nosh
+- Paul et Carl (bloqués à Bali)
+
+Meilleur footballeur 2026
+- Nono à Gatton
+- Nochy (accession en D1)
+- Maestro Alex6
+
+Meilleure chanson 2026
+- 4 (interprété par Nosh)
+- SRT FUL NWAR
+- Savaya Tatatata Savaya
+
+Meilleur fourcheur de mot
+- Nono
+- Val
+- Paul
+
+Meilleur danseur
+- Sissoko
+- Paul
+- Nono
+
+Plus gros porc
+- Carl
+- Matteo Junior
+
+Le plus défoncé
+- Nosh
+- Val
+
+Meilleure photo IA de l'année
+- La gueule de Paul à Dax sur le Scénic
+- Jackot et les chaussures de salopard
+- Nono qui fait le brame du cerf
+
+Meilleure photo/vidéo montage de l'année
+- Noshy Circus
+- Le cerf (Nono)
+- Coco en Jean-Michel Bazire`;
+
+/* ========================================================= */
+
+const $ = s => document.querySelector(s);
+const root = $("#root");
+
+function store(k, v){ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k, v);}catch(e){ return null; } }
+function h(tag, attrs, ...kids){
+  const e = document.createElement(tag);
+  if(attrs) for(const k in attrs){
+    if(k === "class") e.className = attrs[k];
+    else if(k.startsWith("on")) e.addEventListener(k.slice(2), attrs[k]);
+    else if(attrs[k] !== false && attrs[k] != null) e.setAttribute(k, attrs[k]);
+  }
+  for(const c of kids){ if(c == null || c === false) continue; e.append(c instanceof Node ? c : document.createTextNode(String(c))); }
+  return e;
+}
+
+let vid = store("oscars_vid");
+if(!vid){ vid = "v" + Math.random().toString(36).slice(2,10) + Date.now().toString(36); store("oscars_vid", vid); }
+
+let db = null, roomRef = null, room = null, code = null, isAdmin = false;
+let showLive = true;
+let lastReveal = store("oscars_lastReveal") || "";
+
+/* ---------- Démarrage ---------- */
+const configMissing = !firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith("COLLE") || !firebaseConfig.databaseURL;
+if(configMissing){
+  root.append(h("div",{class:"card"},
+    h("h2",null,"Firebase n'est pas encore branché"),
+    h("p",{class:"small"},"Colle la configuration de ton projet Firebase en haut du fichier index.html (bloc « firebaseConfig »), avec le champ databaseURL rempli, puis recharge la page.")));
+} else {
+  try{
+    firebase.initializeApp(firebaseConfig);
+    db = firebase.database();
+    boot();
+  }catch(e){
+    root.append(h("div",{class:"card"}, h("h2",null,"Erreur Firebase"), h("p",{class:"small"}, String(e.message||e))));
+  }
+}
+
+function boot(){
+  const params = new URLSearchParams(location.search);
+  const urlRoom = (params.get("room")||"").toUpperCase();
+  const saved = safeJSON(store("oscars_session"));
+  if(saved && saved.code && (!urlRoom || urlRoom === saved.code)){
+    connect(saved.code, saved.admin);
+  } else {
+    renderHome(urlRoom);
+  }
+}
+function safeJSON(s){ try{ return JSON.parse(s); }catch(e){ return null; } }
+
+/* ---------- Accueil ---------- */
+function renderHome(prefillCode){
+  root.textContent = "";
+  const codeIn = h("input",{placeholder:"Code de la room (ex. KPWX)",maxlength:"6",autocapitalize:"characters",autocomplete:"off"});
+  codeIn.value = prefillCode || "";
+  const nameIn = h("input",{placeholder:"Ton prénom",maxlength:"24",autocomplete:"off"});
+  nameIn.value = store("oscars_name") || "";
+  const err = h("div",{class:"err"});
+
+  const joinBtn = h("button",{class:"btn",onclick: async ()=>{
+    const c = codeIn.value.trim().toUpperCase(), n = nameIn.value.trim();
+    if(!c || !n){ err.textContent = "Entre le code et ton prénom."; return; }
+    joinBtn.disabled = true; err.textContent = "";
+    try{
+      const snap = await db.ref("rooms/"+c).once("value");
+      if(!snap.exists()){ err.textContent = "Aucune room avec ce code."; joinBtn.disabled=false; return; }
+      store("oscars_name", n);
+      await db.ref(`rooms/${c}/players/${vid}`).set({name:n, at:Date.now()});
+      store("oscars_session", JSON.stringify({code:c, admin:false}));
+      connect(c, false);
+    }catch(e){ err.textContent = "Connexion impossible : " + (e.message||e); joinBtn.disabled=false; }
+  }},"Rejoindre");
+
+  const adminName = h("input",{placeholder:"Ton prénom (tu votes aussi)",maxlength:"24",autocomplete:"off"});
+  adminName.value = store("oscars_name") || "";
+  const err2 = h("div",{class:"err"});
+  const createBtn = h("button",{class:"btn ghost",onclick: async ()=>{
+    const n = adminName.value.trim();
+    if(!n){ err2.textContent = "Entre ton prénom."; return; }
+    createBtn.disabled = true; err2.textContent = "";
+    try{
+      const c = await freeCode();
+      const adminKey = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      await db.ref("rooms/"+c).set({
+        createdAt: Date.now(), adminId: vid, adminKey,
+        categories: parseCategories(DEFAULT_CATEGORIES).cats,
+        state: {current:-1, revealed:false},
+        players: {[vid]: {name:n, at:Date.now(), admin:true}}
+      });
+      store("oscars_name", n);
+      store("oscars_adminKey_"+c, adminKey);
+      store("oscars_session", JSON.stringify({code:c, admin:true}));
+      connect(c, true);
+    }catch(e){ err2.textContent = "Création impossible : " + (e.message||e); createBtn.disabled=false; }
+  }},"Créer une room");
+
+  root.append(
+    h("div",{class:"card"}, h("h2",null,"Rejoindre la cérémonie"),
+      codeIn, h("label",null,""), nameIn, err, joinBtn),
+    h("div",{class:"card"}, h("h2",null,"Organisateur"),
+      h("p",{class:"small"},"Crée la room, partage le code, et pilote les votes catégorie par catégorie."),
+      adminName, err2, createBtn)
+  );
+}
+
+async function freeCode(){
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  for(let t=0;t<20;t++){
+    let c = ""; for(let i=0;i<4;i++) c += letters[Math.floor(Math.random()*letters.length)];
+    const s = await db.ref("rooms/"+c).once("value");
+    if(!s.exists()) return c;
+  }
+  throw new Error("pas de code libre");
+}
+
+/* ---------- Connexion à une room ---------- */
+function connect(c, admin){
+  code = c;
+  if(roomRef) roomRef.off();
+  roomRef = db.ref("rooms/"+c);
+  root.textContent = "";
+  root.append(h("p",{class:"center small"},"Connexion à la room…"));
+  const timer = setTimeout(()=>{ if(!room) { root.textContent=""; root.append(h("div",{class:"card"},h("p",{class:"small"},"La connexion prend du temps. Vérifie ton réseau."), h("button",{class:"btn dark",onclick:leave},"Retour"))); } }, 10000);
+  roomRef.on("value", snap => {
+    clearTimeout(timer);
+    room = snap.val();
+    if(!room){ store("oscars_session", null); room = null; renderHome(""); return; }
+    isAdmin = admin && room.adminKey && store("oscars_adminKey_"+c) === room.adminKey;
+    if(!isAdmin && !(room.players && room.players[vid])){
+      // ré-inscription silencieuse (ex. après un nettoyage)
+      const n = store("oscars_name"); if(n) roomRef.child("players/"+vid).set({name:n, at:Date.now()});
+    }
+    render();
+    maybeReveal();
+  }, err => {
+    root.textContent = ""; root.append(h("div",{class:"card"}, h("h2",null,"Accès refusé"),
+      h("p",{class:"small"},"Vérifie les règles de ta base Firebase : " + (err.message||err)), h("button",{class:"btn dark",onclick:leave},"Retour")));
+  });
+}
+
+function leave(){
+  if(roomRef) roomRef.off();
+  roomRef = null; room = null; code = null; isAdmin = false;
+  store("oscars_session", null);
+  history.replaceState(null,"",location.pathname);
+  renderHome("");
+}
+
+/* ---------- Helpers ---------- */
+function cats(){ return Array.isArray(room.categories) ? room.categories : Object.values(room.categories||{}); }
+function nominees(cat){ return cat ? (Array.isArray(cat.nominees) ? cat.nominees : Object.values(cat.nominees||{})) : []; }
+function players(){ return room.players || {}; }
+function votesFor(i){ return (room.votes && room.votes[i]) || {}; }
+function tally(i){
+  const cat = cats()[i]; const t = nominees(cat).map(()=>0);
+  for(const v of Object.values(votesFor(i))){ if(typeof v === "number" && t[v] !== undefined) t[v]++; }
+  return t;
+}
+function winners(i){
+  const t = tally(i); const max = Math.max(0, ...t);
+  if(max === 0) return [];
+  return t.map((n,k)=>n===max?k:-1).filter(k=>k>=0);
+}
+
+function bars(i){
+  const t = tally(i), noms = nominees(cats()[i]); const total = t.reduce((a,b)=>a+b,0);
+  const w = new Set(winners(i));
+  const box = h("div");
+  noms.forEach((n,k)=>{
+    const pct = total ? Math.round(t[k]*100/total) : 0;
+    const fill = h("div",{class:"fill"}); fill.style.width = pct + "%";
+    box.append(h("div",{class:"bar"+(w.has(k)?" win":"")},
+      h("div",{class:"lbl"}, h("span",null,(w.has(k)?"🏆 ":"") + n), h("span",null, t[k] + " vote" + (t[k]>1?"s":""))),
+      h("div",{class:"track"}, fill)));
+  });
+  return box;
+}
+
+/* ---------- Rendu ---------- */
+function render(){
+  root.textContent = "";
+  if(isAdmin) renderAdmin(); else renderPlayer();
+}
+
+function voteCard(){
+  const st = room.state || {current:-1};
+  const i = st.current;
+  const list = cats();
+  if(i == null || i < 0 || !list[i]){
+    return h("div",{class:"card center"},
+      h("div",{class:"waiting"},"🍿"),
+      h("p",null,"En attente de la prochaine catégorie…"),
+      h("p",{class:"small"},"Garde cette page ouverte, le vote s'affichera tout seul."));
+  }
+  const cat = list[i];
+  const mine = votesFor(i)[vid];
+  const card = h("div",{class:"card"},
+    h("p",{class:"small center"},"Catégorie " + (i+1) + " / " + list.length),
+    h("div",{class:"catTitle"}, cat.name));
+  if(st.revealed){
+    card.append(bars(i));
+    card.append(h("p",{class:"small center"},"Résultats révélés 🎉"));
+    return card;
+  }
+  nominees(cat).forEach((n,k)=>{
+    card.append(h("button",{class:"nominee"+(mine===k?" sel":""), onclick:()=>vote(i,k)},
+      h("span",{class:"dot"}), h("span",null,n)));
+  });
+  card.append(h("p",{class:"small center"},
+    mine === undefined ? "Touche ton choix. Tu pourras le changer jusqu'à la révélation." : "✅ Vote enregistré. Tu peux encore changer d'avis."));
+  return card;
+}
+
+function vote(i,k){
+  if(!room || !room.state || room.state.current !== i || room.state.revealed) return;
+  roomRef.child(`votes/${i}/${vid}`).set(k).catch(e=>alert("Vote non enregistré : " + (e.message||e)));
+}
+
+function renderPlayer(){
+  const me = players()[vid];
+  root.append(h("p",{class:"center small"}, "Room " + code + (me ? " · " + me.name : "")));
+  root.append(voteCard());
+  root.append(h("button",{class:"btn dark",onclick:()=>{ if(confirm("Quitter la room ?")) leave(); }},"Quitter"));
+}
+
+function renderAdmin(){
+  const list = cats(); const st = room.state || {current:-1, revealed:false};
+  const ps = players(); const ids = Object.keys(ps);
+  const link = location.origin + location.pathname + "?room=" + code;
+
+  // Room + partage
+  root.append(h("div",{class:"card center"},
+    h("p",{class:"small"},"Code de la room"),
+    h("div",{class:"code"}, code),
+    h("div",{class:"toolbar"},
+      h("button",{class:"btn dark",onclick:()=>share(link)},"📤 Partager le lien"),
+      h("button",{class:"btn dark",onclick:openEditor},"✏️ Catégories")),
+    h("p",{class:"small"}, ids.length + " connecté" + (ids.length>1?"s":"")),
+    h("div",null, ...ids.map(id => h("span",{class:"pill"}, ps[id].name || "?")))
+  ));
+
+  // Catégorie en cours
+  const i = st.current;
+  if(i != null && i >= 0 && list[i]){
+    const voted = votesFor(i);
+    const live = h("div",{class:"card"},
+      h("h2",null,"🎬 En cours : " + list[i].name),
+      h("p",{class:"small"}, Object.keys(voted).length + " / " + ids.length + " ont voté"),
+      h("div",null, ...ids.map(id => h("span",{class:"pill"+(voted[id]!==undefined?" ok":"")}, (voted[id]!==undefined?"✓ ":"") + (ps[id].name||"?")))));
+    const toggle = h("button",{class:"btn dark",style:"margin-top:10px",onclick:()=>{ showLive=!showLive; render(); }},
+      showLive ? "🙈 Masquer les résultats" : "👁 Voir les résultats en direct");
+    live.append(toggle);
+    if(showLive || st.revealed) live.append(bars(i));
+    const tb = h("div",{class:"toolbar",style:"margin-top:12px"});
+    if(!st.revealed) tb.append(h("button",{class:"btn",onclick:()=>{
+      if(winners(i).length===0 && !confirm("Personne n'a encore voté. Révéler quand même ?")) return;
+      roomRef.child("state/revealed").set(true);
+    }},"🏆 Révéler"));
+    if(i+1 < list.length) tb.append(h("button",{class:"btn ghost",onclick:()=>openCat(i+1)},"Catégorie suivante ›"));
+    tb.append(h("button",{class:"btn dark",onclick:()=>roomRef.child("state").set({current:-1,revealed:false})},"Fermer"));
+    live.append(tb);
+    root.append(live);
+  }
+
+  // Mon vote
+  root.append(h("p",{class:"small",style:"margin:18px 4px 0"},"Ton vote"));
+  root.append(voteCard());
+
+  // Liste des catégories
+  const lc = h("div",{class:"card"}, h("h2",null,"Catégories"));
+  list.forEach((c,k)=>{
+    const done = Object.keys(votesFor(k)).length > 0;
+    const isLive = k === i;
+    lc.append(h("div",{class:"cat"+(isLive?" live":"")},
+      h("span",{class:"name"}, (k+1) + ". " + c.name),
+      isLive ? h("span",{class:"tag live"}, st.revealed ? "révélé" : "en cours")
+             : done ? h("span",{class:"tag done"},"voté") : null,
+      isLive ? null : h("button",{class:"btn dark",onclick:()=>{
+        if(done && !confirm("Cette catégorie a déjà des votes. La rouvrir (les votes sont gardés) ?")) return;
+        openCat(k);
+      }},"Ouvrir")));
+  });
+  lc.append(h("button",{class:"btn red",style:"margin-top:16px",onclick:()=>{
+    if(confirm("Effacer TOUS les votes de la room ?")) roomRef.update({votes:null, state:{current:-1,revealed:false}});
+  }},"Effacer tous les votes"));
+  lc.append(h("button",{class:"btn dark",onclick:()=>{ if(confirm("Quitter l'écran admin ? (la room reste ouverte)")) leave(); }},"Quitter"));
+  root.append(lc);
+}
+
+function openCat(k){ roomRef.child("state").set({current:k, revealed:false}); window.scrollTo({top:0,behavior:"smooth"}); }
+
+async function share(link){
+  const text = "🏆 Les Oscars de la bande : rejoins la room " + code + " pour voter !";
+  try{ if(navigator.share){ await navigator.share({title:"Oscars de la bande", text, url:link}); return; } }catch(e){ return; }
+  try{ await navigator.clipboard.writeText(link); alert("Lien copié :\n" + link); }catch(e){ prompt("Copie ce lien :", link); }
+}
+
+/* ---------- Éditeur de catégories ---------- */
+function toText(list){ return list.map(c => c.name + "\n" + nominees(c).map(n=>"- "+n).join("\n")).join("\n\n"); }
+function parseCategories(txt){
+  const out = []; let cur = null;
+  for(const raw of txt.split("\n")){
+    const line = raw.trim(); if(!line) continue;
+    if(/^[-–•]/.test(line)){
+      const n = line.replace(/^[-–•]\s*/,"").trim();
+      if(!cur) return {err:"Le nominé « "+n+" » n'a pas de catégorie au-dessus."};
+      if(n) cur.nominees.push(n);
+    } else { cur = {name:line, nominees:[]}; out.push(cur); }
+  }
+  const bad = out.find(c=>c.nominees.length < 2);
+  if(bad) return {err:"« "+bad.name+" » doit avoir au moins 2 nominés."};
+  if(!out.length) return {err:"Aucune catégorie."};
+  return {cats:out};
+}
+function openEditor(){
+  $("#catText").value = toText(cats());
+  $("#catErr").textContent = "";
+  $("#modal").classList.add("on");
+}
+$("#catCancel").onclick = () => $("#modal").classList.remove("on");
+$("#catSave").onclick = async () => {
+  const r = parseCategories($("#catText").value);
+  if(r.err){ $("#catErr").textContent = r.err; return; }
+  const hasVotes = room && room.votes;
+  if(hasVotes && !confirm("Modifier les catégories efface les votes déjà faits. Continuer ?")) return;
+  await roomRef.update({categories:r.cats, votes:null, state:{current:-1,revealed:false}});
+  $("#modal").classList.remove("on");
+};
+
+/* ---------- Révélation ---------- */
+function maybeReveal(){
+  const st = room.state || {};
+  const i = st.current;
+  if(!st.revealed || i == null || i < 0 || !cats()[i]) return;
+  const key = code + ":" + i + ":" + (room.createdAt||"");
+  if(lastReveal === key) return;
+  lastReveal = key; store("oscars_lastReveal", key);
+  const w = winners(i), noms = nominees(cats()[i]);
+  $("#rvCat").textContent = cats()[i].name;
+  $("#rvWinner").textContent = w.length === 0 ? "Personne… aucun vote !" :
+    w.length === 1 ? noms[w[0]] : "Égalité !\n" + w.map(k=>noms[k]).join(" & ");
+  $("#rvWinner").style.whiteSpace = "pre-line";
+  ["#rvWinner","#rvTrophy","#rvClose"].forEach(s=>$(s).classList.remove("show"));
+  const goes = document.querySelector("#reveal .goes");
+  goes.style.animation = "none"; void goes.offsetWidth; goes.style.animation = "";
+  $("#reveal").classList.add("on");
+  setTimeout(()=>{ $("#rvTrophy").classList.add("show"); }, 1600);
+  setTimeout(()=>{ $("#rvWinner").classList.add("show"); confetti(); if(navigator.vibrate) navigator.vibrate([80,60,160]); }, 2600);
+  setTimeout(()=>{ $("#rvClose").classList.add("show"); }, 3800);
+}
+$("#rvClose").onclick = () => $("#reveal").classList.remove("on");
+
+function confetti(){
+  const colors = ["#f3d58c","#d9b25f","#ffffff","#b8312f","#fff2c4"];
+  for(let i=0;i<70;i++){
+    const c = document.createElement("div"); c.className = "confetti";
+    c.style.left = Math.random()*100 + "vw";
+    c.style.background = colors[i % colors.length];
+    c.style.animationDuration = (2 + Math.random()*2.5) + "s";
+    c.style.animationDelay = (Math.random()*0.6) + "s";
+    document.body.append(c);
+    setTimeout(()=>c.remove(), 5500);
+  }
+}
+</script>
+</body>
+</html>
