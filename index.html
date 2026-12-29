@@ -83,7 +83,7 @@
   #modal.on{display:block}
   .hidden{display:none!important}
 </style>
-<link rel="stylesheet" href="ecran.css">
+<link rel="stylesheet" href="ecran.css?3">
 </head>
 <body>
 
@@ -215,7 +215,7 @@ function h(tag, attrs, ...kids){
   const e = document.createElement(tag);
   if(attrs) for(const k in attrs){
     if(k === "class") e.className = attrs[k];
-    else if(k.startsWith("on")) e.addEventListener(k.slice(2), attrs[k]);
+    else if(k.startsWith("on")){ if(attrs[k]) e.addEventListener(k.slice(2), attrs[k]); }
     else if(attrs[k] !== false && attrs[k] != null) e.setAttribute(k, attrs[k]);
   }
   for(const c of kids){ if(c == null || c === false) continue; e.append(c instanceof Node ? c : document.createTextNode(String(c))); }
@@ -484,7 +484,7 @@ function renderAdmin(){
     h("div",{class:"toolbar"},
       h("button",{class:"btn dark",onclick:()=>share(joinLink())},"📤 Partager le lien"),
       h("button",{class:"btn dark",onclick:openEditor},"✏️ Catégories"),
-      h("button",{class:"btn dark",onclick:openVideos},"🎬 Vidéos")),
+      h("button",{class:"btn dark",onclick:openVideos},"🎬 Photos et vidéos")),
     h("button",{class:"btn",onclick:openBig},"📺 Lancer le grand écran"),
     h("p",{class:"small"}, ids.length + " connecté" + (ids.length>1?"s":"") + " · garde cette page ouverte pendant les votes"),
     h("div",null, ...ids.map(id => h("span",{class:"pill"}, ps[id].name)))));
@@ -592,7 +592,7 @@ function confetti(){
   }
 }
 </script>
-<script src="ecran.js"></script>
+<script src="ecran.js?2"></script>
 <script>
 if(window.mqtt && window.crypto && crypto.subtle) boot();
 else root.append(h("div",{class:"card"}, h("p",null,"L'appli n'a pas fini de se charger. Recharge la page.")));
