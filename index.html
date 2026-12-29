@@ -35,7 +35,7 @@
   .row{display:flex;gap:10px}
   .row > *{flex:1}
   .small{font-size:13px;color:var(--muted)}
-  .code{font-family:Georgia,serif;font-size:44px;letter-spacing:.25em;text-align:center;color:var(--gold2);margin:4px 0}
+  .code{font-family:Georgia,serif;font-size:40px;letter-spacing:.16em;padding-left:.16em;text-align:center;color:var(--gold2);margin:4px 0}
   .pill{display:inline-block;padding:4px 10px;border-radius:99px;font-size:12px;background:var(--card2);border:1px solid var(--line);color:var(--muted);margin:3px 3px 0 0}
   .pill.ok{border-color:var(--green);color:var(--green)}
   .cat{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
@@ -113,21 +113,11 @@
   <button class="btn" id="rvClose">Continuer</button>
 </div>
 
-<!-- Firebase (Realtime Database) -->
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="mqtt.min.js"></script>
 
 <script>
 /* =========================================================
-   1) PROJET FIREBASE
-   L'appli cherche seule la Realtime Database du projet.
-   Si besoin, colle son adresse exacte dans DATABASE_URL.
-   ========================================================= */
-const PROJECT_ID = "oscar-2026-90637";
-const DATABASE_URL = "";
-
-/* =========================================================
-   2) CATÉGORIES PROPOSÉES À LA CRÉATION D'UNE ROOM
+   CATÉGORIES PROPOSÉES À LA CRÉATION D'UNE ROOM
    (modifiables ensuite directement dans l'appli, écran admin)
    ========================================================= */
 const DEFAULT_CATEGORIES = `Meilleur snap 2026
@@ -232,296 +222,300 @@ function h(tag, attrs, ...kids){
 
 let vid = store("oscars_vid");
 if(!vid){ vid = "v" + Math.random().toString(36).slice(2,10) + Date.now().toString(36); store("oscars_vid", vid); }
-
-let db = null, roomRef = null, room = null, code = null, isAdmin = false;
-let showLive = true;
-let lastReveal = store("oscars_lastReveal") || "";
-
-/* ---------- Démarrage ---------- */
-async function findDatabase(){
-  const n = PROJECT_ID + "-default-rtdb";
-  const urls = DATABASE_URL ? [DATABASE_URL.replace(/\/+$/,"")] : [
-    `https://${n}.europe-west1.firebasedatabase.app`,
-    `https://${n}.firebaseio.com`,
-    `https://${n}.asia-southeast1.firebasedatabase.app`];
-  const res = await Promise.all(urls.map(async u => {
-    try{ return {u, s:(await fetch(u + "/rooms/TEST.json")).status}; }catch(e){ return {u, s:0}; }
-  }));
-  const ok = res.find(x=>x.s===200); if(ok) return {url:ok.u};
-  if(res.some(x=>x.s===401||x.s===403)) return {err:"rules"};
-  return {err: res.every(x=>x.s===0) ? "net" : "none"};
-}
-async function start(){
-  root.textContent = "";
-  root.append(h("p",{class:"center small"},"Connexion…"));
-  const f = await findDatabase();
-  root.textContent = "";
-  if(f.url){
-    try{ firebase.initializeApp({projectId:PROJECT_ID, databaseURL:f.url}); db = firebase.database(); boot(); return; }
-    catch(e){ f.err = "sdk"; }
-  }
-  const msg = {
-    rules:["La base refuse l'accès","La base existe, mais ses règles bloquent les votes. Dans Firebase : Realtime Database > Règles."],
-    none:["Base introuvable","La Realtime Database du projet n'existe pas encore (attention, ce n'est pas Firestore)."],
-    net:["Pas de connexion","Vérifie ton réseau, puis réessaie."],
-    sdk:["Chargement incomplet","Recharge la page."]}[f.err];
-  root.append(h("div",{class:"card"}, h("h2",null,msg[0]), h("p",{class:"small"},msg[1]),
-    h("button",{class:"btn",onclick:()=>location.reload()},"Réessayer")));
-}
-
-function boot(){
-  const params = new URLSearchParams(location.search);
-  const urlRoom = (params.get("room")||"").toUpperCase();
-  const saved = safeJSON(store("oscars_session"));
-  if(saved && saved.code && (!urlRoom || urlRoom === saved.code)){
-    connect(saved.code, saved.admin);
-  } else {
-    renderHome(urlRoom);
-  }
-}
+const LETTERS = "ABCDEFGHJKLMNPRSTUVWXYZ", CODE_LEN = 6;
+const cleanCode = s => String(s||"").toUpperCase().replace(/[^A-Z]/g,"").slice(0,CODE_LEN);
 function safeJSON(s){ try{ return JSON.parse(s); }catch(e){ return null; } }
 
+/* ---------- Liaison entre téléphones ----------
+   Relais MQTT publics et gratuits, sans compte. Les messages sont chiffrés
+   avec une clé tirée du code de la room : les relais ne peuvent pas les lire. */
+const Net = (()=>{
+  const RELAYS = ["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://mqtt.eclipseprojects.io:443/mqtt","wss://demo.tbmq.io:443/mqtt"];
+  const local = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && new URLSearchParams(location.search).get("relais");
+  let clients = [], key = null, base = "", seen = new Set(), gen = 0;
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const b64 = u => btoa(String.fromCharCode(...u)), unb64 = s => Uint8Array.from(atob(s), c=>c.charCodeAt(0));
+  async function derive(code){
+    const k = await crypto.subtle.importKey("raw", enc.encode(code), "PBKDF2", false, ["deriveBits"]);
+    const bits = new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", salt:enc.encode("oscars-bande-v1"), iterations:250000}, k, 384));
+    key = await crypto.subtle.importKey("raw", bits.slice(0,32), "AES-GCM", false, ["encrypt","decrypt"]);
+    base = "oscars-vote/1/" + [...bits.slice(32)].map(x=>x.toString(16).padStart(2,"0")).join("") + "/";
+  }
+  return {
+    get on(){ return clients.some(c=>c.connected); },
+    async open(code, host, recv, onNet){
+      this.close(); const g = gen;
+      await derive(code); if(g !== gen) return;
+      const listen = host ? "j" : "h";
+      clients = (local ? [local] : RELAYS).map(u => {
+        const c = mqtt.connect(u, {clientId:"os"+Math.random().toString(36).slice(2,14), keepalive:20, reconnectPeriod:2500, connectTimeout:9000, clean:true, ...(u.includes("tbmq")?{username:"demo"}:{})});
+        c.on("connect", ()=>{ c.subscribe(base+listen); onNet(); });
+        c.on("close", onNet); c.on("error", ()=>{});
+        c.on("message", async (t,b) => {
+          const s = b.toString(); if(s.length > 20000 || seen.has(s) || g !== gen) return;
+          seen.add(s); if(seen.size > 800) seen = new Set([...seen].slice(-300));
+          try{
+            const [iv,ct] = s.split(".").map(unb64);
+            const m = JSON.parse(dec.decode(await crypto.subtle.decrypt({name:"AES-GCM", iv}, key, ct)));
+            if(m && typeof m === "object" && g === gen) recv(m);
+          }catch(e){}
+        });
+        return c;
+      });
+    },
+    async send(to, m){
+      if(!key) return; const cs = clients, topic = base + to;
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, enc.encode(JSON.stringify(m))));
+      const s = b64(iv) + "." + b64(ct);
+      cs.forEach(c => c.connected && c.publish(topic, s));
+    },
+    close(){ gen++; const l = clients; clients = []; setTimeout(()=>l.forEach(c=>c.end(true)), 400); }
+  };
+})();
+
+/* ---------- État ----------
+   L'admin garde tout sur son téléphone (room) et diffuse ce que les autres doivent voir (view). */
+let room = null, view = null, code = null, isAdmin = false, joined = false;
+let me = {name:"", votes:{}};      // votant : ses votes, par "époque:catégorie"
+let showLive = true, timer = null, lastSig = "", lastSeen = 0;
+let lastReveal = store("oscars_lastReveal") || "";
+
+const cats = () => room.categories;
+const votesFor = i => room.votes[i] || {};
+function tally(i){
+  const t = cats()[i].nominees.map(()=>0);
+  for(const v of Object.values(votesFor(i))) if(t[v.k] !== undefined) t[v.k]++;
+  return t;
+}
+function winners(t){ const max = Math.max(0,...t); return max ? t.map((n,k)=>n===max?k:-1).filter(k=>k>=0) : []; }
+
+function boot(){
+  const urlRoom = cleanCode(new URLSearchParams(location.search).get("room"));
+  const s = safeJSON(store("oscars_session")), mine = safeJSON(store("oscars_room"));
+  if(s && s.admin && mine && (!urlRoom || urlRoom === mine.code)) return host(mine);
+  if(s && !s.admin && s.code && (!urlRoom || urlRoom === s.code)) return join(s.code, store("oscars_name")||"?");
+  renderHome(urlRoom);
+}
+
 /* ---------- Accueil ---------- */
-function renderHome(prefillCode){
+function renderHome(prefill, message){
   root.textContent = "";
-  const codeIn = h("input",{placeholder:"Code de la room (ex. KPWX)",maxlength:"6",autocapitalize:"characters",autocomplete:"off"});
-  codeIn.value = prefillCode || "";
-  const nameIn = h("input",{placeholder:"Ton prénom",maxlength:"24",autocomplete:"off"});
+  const codeIn = h("input",{placeholder:"Code de la room",maxlength:CODE_LEN,autocapitalize:"characters",autocomplete:"off",autocorrect:"off"});
+  codeIn.value = prefill || "";
+  const nameIn = h("input",{placeholder:"Ton prénom",maxlength:"24",autocomplete:"off",style:"margin-top:10px"});
   nameIn.value = store("oscars_name") || "";
-  const err = h("div",{class:"err"});
-
-  const joinBtn = h("button",{class:"btn",onclick: async ()=>{
-    const c = codeIn.value.trim().toUpperCase(), n = nameIn.value.trim();
-    if(!c || !n){ err.textContent = "Entre le code et ton prénom."; return; }
-    joinBtn.disabled = true; err.textContent = "";
-    try{
-      const snap = await db.ref("rooms/"+c).once("value");
-      if(!snap.exists()){ err.textContent = "Aucune room avec ce code."; joinBtn.disabled=false; return; }
-      store("oscars_name", n);
-      await db.ref(`rooms/${c}/players/${vid}`).set({name:n, at:Date.now()});
-      const adm = !!store("oscars_adminKey_"+c);
-      store("oscars_session", JSON.stringify({code:c, admin:adm}));
-      connect(c, adm);
-    }catch(e){ err.textContent = "Connexion impossible : " + (e.message||e); joinBtn.disabled=false; }
+  const err = h("div",{class:"err"}, message||"");
+  const mine = safeJSON(store("oscars_room"));
+  const joinBtn = h("button",{class:"btn",onclick:()=>{
+    const c = cleanCode(codeIn.value), n = nameIn.value.trim();
+    if(c.length !== CODE_LEN) return err.textContent = "Le code a " + CODE_LEN + " lettres.";
+    if(!n) return err.textContent = "Entre ton prénom.";
+    store("oscars_name", n);
+    if(mine && mine.code === c) return host(mine);
+    join(c, n);
   }},"Rejoindre");
-
   const adminName = h("input",{placeholder:"Ton prénom (tu votes aussi)",maxlength:"24",autocomplete:"off"});
   adminName.value = store("oscars_name") || "";
   const err2 = h("div",{class:"err"});
-  const createBtn = h("button",{class:"btn ghost",onclick: async ()=>{
-    const n = adminName.value.trim();
-    if(!n){ err2.textContent = "Entre ton prénom."; return; }
-    createBtn.disabled = true; err2.textContent = "";
-    try{
-      const c = await freeCode();
-      const adminKey = Math.random().toString(36).slice(2) + Date.now().toString(36);
-      await db.ref("rooms/"+c).set({
-        createdAt: Date.now(), adminId: vid, adminKey,
-        categories: parseCategories(DEFAULT_CATEGORIES).cats,
-        state: {current:-1, revealed:false},
-        players: {[vid]: {name:n, at:Date.now(), admin:true}}
-      });
-      store("oscars_name", n);
-      store("oscars_adminKey_"+c, adminKey);
-      store("oscars_session", JSON.stringify({code:c, admin:true}));
-      connect(c, true);
-    }catch(e){ err2.textContent = "Création impossible : " + (e.message||e); createBtn.disabled=false; }
+  const create = h("button",{class:"btn ghost",onclick:()=>{
+    const n = adminName.value.trim(); if(!n) return err2.textContent = "Entre ton prénom.";
+    if(mine && !confirm("Créer une nouvelle room efface la room " + mine.code + " et ses votes. Continuer ?")) return;
+    store("oscars_name", n);
+    const c = Array.from(crypto.getRandomValues(new Uint32Array(CODE_LEN))).map(x=>LETTERS[x%LETTERS.length]).join("");
+    host({code:c, ep:Date.now(), v:0, categories:parseCategories(DEFAULT_CATEGORIES).cats,
+      state:{current:-1, revealed:0}, votes:{}, players:{[vid]:{name:n, seen:Date.now()}}});
   }},"Créer une room");
-
   root.append(
-    h("div",{class:"card"}, h("h2",null,"Rejoindre la cérémonie"),
-      codeIn, h("label",null,""), nameIn, err, joinBtn),
+    h("div",{class:"card"}, h("h2",null,"Rejoindre la cérémonie"), codeIn, nameIn, err, joinBtn),
     h("div",{class:"card"}, h("h2",null,"Organisateur"),
+      mine ? h("button",{class:"btn",onclick:()=>host(mine)},"Reprendre ma room " + mine.code) : null,
       h("p",{class:"small"},"Crée la room, partage le code, et pilote les votes catégorie par catégorie."),
-      adminName, err2, createBtn)
-  );
+      adminName, err2, create));
 }
 
-async function freeCode(){
-  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-  for(let t=0;t<20;t++){
-    let c = ""; for(let i=0;i<4;i++) c += letters[Math.floor(Math.random()*letters.length)];
-    const s = await db.ref("rooms/"+c).once("value");
-    if(!s.exists()) return c;
-  }
-  throw new Error("pas de code libre");
-}
-
-/* ---------- Connexion à une room ---------- */
-function connect(c, admin){
-  code = c;
-  if(roomRef) roomRef.off();
-  roomRef = db.ref("rooms/"+c);
-  root.textContent = "";
-  root.append(h("p",{class:"center small"},"Connexion à la room…"));
-  const timer = setTimeout(()=>{ if(!room) { root.textContent=""; root.append(h("div",{class:"card"},h("p",{class:"small"},"La connexion prend du temps. Vérifie ton réseau."), h("button",{class:"btn dark",onclick:leave},"Retour"))); } }, 10000);
-  roomRef.on("value", snap => {
-    clearTimeout(timer);
-    room = snap.val();
-    if(!room){ store("oscars_session", null); room = null; renderHome(""); return; }
-    isAdmin = admin && room.adminKey && store("oscars_adminKey_"+c) === room.adminKey;
-    if(!isAdmin && !(room.players && room.players[vid])){
-      // ré-inscription silencieuse (ex. après un nettoyage)
-      const n = store("oscars_name"); if(n) roomRef.child("players/"+vid).set({name:n, at:Date.now()});
+/* ---------- Admin ---------- */
+function host(r){
+  room = r; code = r.code; isAdmin = true; view = null; lastSig = "";
+  store("oscars_session", JSON.stringify({code, admin:true}));
+  save(); start(true, m => {
+    if(typeof m.id !== "string" || m.id.length > 40 || m.id === vid) return;
+    if(m.bye){ if(room.players[m.id]) room.players[m.id].seen = 0; return refresh(); }
+    const isNew = !room.players[m.id];
+    if(isNew && Object.keys(room.players).length >= 60) return;
+    const before = JSON.stringify(votesFor(m.i)[m.id]||0);
+    room.players[m.id] = {name:String(m.n||"?").slice(0,24), seen:Date.now()};
+    const c = cats()[m.i], st = room.state;
+    if(m.ep === room.ep && m.i === st.current && !st.revealed && c && Number.isInteger(m.k) && c.nominees[m.k] !== undefined && Number.isFinite(m.t)){
+      const old = votesFor(m.i)[m.id];
+      if(!old || m.t > old.t) (room.votes[m.i] = room.votes[m.i] || {})[m.id] = {k:m.k, t:m.t};
     }
-    render();
-    maybeReveal();
-  }, err => {
-    root.textContent = ""; root.append(h("div",{class:"card"}, h("h2",null,"Accès refusé"),
-      h("p",{class:"small"},"Vérifie les règles de ta base Firebase : " + (err.message||err)), h("button",{class:"btn dark",onclick:leave},"Retour")));
+    if(isNew || JSON.stringify(votesFor(m.i)[m.id]||0) !== before) changed(); else refresh();
   });
+  refresh(true);
+}
+function save(){ store("oscars_room", JSON.stringify(room)); }
+function changed(){ save(); broadcast(); refresh(); }
+function broadcast(){
+  room.v = Math.max(Date.now(), room.v + 1);
+  Net.send("h", makeView());
+}
+function makeView(){
+  const i = room.state.current, c = cats()[i], st = room.state;
+  const m = {v:room.v, ep:room.ep, i, total:cats().length, revealed:st.revealed};
+  if(c){
+    m.name = c.name; m.nominees = c.nominees;
+    m.got = Object.fromEntries(Object.entries(votesFor(i)).map(([id,x])=>[id,x.t])); // accusés de réception, sans le choix
+    if(st.revealed) m.tally = tally(i);
+  }
+  return m;
+}
+function openCat(k){ room.state = {current:k, revealed:0}; changed(); window.scrollTo({top:0,behavior:"smooth"}); }
+function closeCat(){ room.state = {current:-1, revealed:0}; changed(); }
+function resetVotes(){ room.votes = {}; room.ep = Date.now(); room.state = {current:-1, revealed:0}; changed(); }
+
+/* ---------- Votant ---------- */
+function join(c, n){
+  code = c; isAdmin = false; joined = false; room = null; view = null; lastSig = ""; lastSeen = Date.now();
+  const old = safeJSON(store("oscars_votes"));
+  me = {name:n, votes: old && old.code === c ? old.votes : {}};
+  root.textContent = ""; root.append(h("p",{class:"center small"},"Recherche de la room " + c + "…"));
+  start(false, m => {
+    if(!Number.isFinite(m.v) || (view && m.v < view.v)) return;
+    lastSeen = Date.now(); view = m;
+    if(!joined){ joined = true; store("oscars_session", JSON.stringify({code, admin:false})); hello(); }
+    refresh();
+  });
+  const mineCode = c;
+  setTimeout(()=>{ if(!joined && code === mineCode && !isAdmin){
+    const on = Net.on; stop();
+    renderHome(mineCode, on ? "Aucune room ouverte avec ce code. L'organisateur doit avoir l'appli ouverte." : "Connexion impossible. Essaie un autre réseau (Wi-Fi ou 4G)."); } }, 15000);
+}
+const myVote = () => view && me.votes[view.ep + ":" + view.i];
+function hello(){
+  const m = {id:vid, n:me.name}, mv = myVote();
+  if(mv) Object.assign(m, {ep:view.ep, i:view.i, k:mv.k, t:mv.t});
+  Net.send("j", m);
 }
 
+/* ---------- Commun ---------- */
+function start(asHost, recv){
+  clearInterval(timer);
+  Net.open(code, asHost, recv, ()=>{ if(asHost) broadcast(); else hello(); refresh(); })
+    .catch(()=>{ stop(); renderHome("", "Impossible de démarrer la connexion. Recharge la page."); });
+  timer = setInterval(()=>{ if(asHost){ room.players[vid].seen = Date.now(); broadcast(); } else hello(); refresh(); }, 3000);
+}
+function stop(){ clearInterval(timer); Net.close(); room = view = code = null; isAdmin = joined = false; }
 function leave(){
-  if(roomRef) roomRef.off();
-  roomRef = null; room = null; code = null; isAdmin = false;
-  store("oscars_session", null);
-  history.replaceState(null,"",location.pathname);
-  renderHome("");
+  if(!isAdmin) Net.send("j", {id:vid, bye:1});
+  setTimeout(()=>{ stop(); store("oscars_session", null); history.replaceState(null,"",location.pathname); renderHome(""); }, 200);
+}
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && code){ if(isAdmin) broadcast(); else hello(); } });
+
+function vote(k){
+  if(isAdmin){
+    const i = room.state.current; if(room.state.revealed) return;
+    (room.votes[i] = room.votes[i] || {})[vid] = {k, t:Date.now()}; return changed();
+  }
+  if(!view || view.revealed) return;
+  me.votes[view.ep + ":" + view.i] = {k, t:Date.now()};
+  store("oscars_votes", JSON.stringify({code, votes:me.votes}));
+  hello(); refresh();
+}
+const online = p => Date.now() - p.seen < 15000;
+
+// On ne redessine que si quelque chose de visible a changé
+function refresh(force){
+  if(!code || (!isAdmin && !joined)) return;
+  if(isAdmin) view = makeView();
+  const sig = JSON.stringify(isAdmin
+    ? [Net.on, showLive, room.state, room.votes, room.categories, Object.entries(room.players).map(([id,p])=>[id,p.name,online(p)])]
+    : [Net.on, Date.now()-lastSeen > 15000, {...view, v:0, got:(view.got||{})[vid]}, myVote()]);
+  if(!force && sig === lastSig) return;
+  lastSig = sig;
+  root.textContent = "";
+  if(!Net.on) root.append(h("p",{class:"center small"},"⏳ Connexion en cours…"));
+  if(isAdmin) renderAdmin(); else renderPlayer();
+  maybeReveal();
 }
 
-/* ---------- Helpers ---------- */
-function cats(){ return Array.isArray(room.categories) ? room.categories : Object.values(room.categories||{}); }
-function nominees(cat){ return cat ? (Array.isArray(cat.nominees) ? cat.nominees : Object.values(cat.nominees||{})) : []; }
-function players(){ return room.players || {}; }
-function votesFor(i){ return (room.votes && room.votes[i]) || {}; }
-function tally(i){
-  const cat = cats()[i]; const t = nominees(cat).map(()=>0);
-  for(const v of Object.values(votesFor(i))){ if(typeof v === "number" && t[v] !== undefined) t[v]++; }
-  return t;
-}
-function winners(i){
-  const t = tally(i); const max = Math.max(0, ...t);
-  if(max === 0) return [];
-  return t.map((n,k)=>n===max?k:-1).filter(k=>k>=0);
-}
-
-function bars(i){
-  const t = tally(i), noms = nominees(cats()[i]); const total = t.reduce((a,b)=>a+b,0);
-  const w = new Set(winners(i));
-  const box = h("div");
+function bars(noms, t){
+  const total = t.reduce((a,b)=>a+b,0), w = new Set(winners(t)), box = h("div");
   noms.forEach((n,k)=>{
-    const pct = total ? Math.round(t[k]*100/total) : 0;
-    const fill = h("div",{class:"fill"}); fill.style.width = pct + "%";
+    const fill = h("div",{class:"fill"}); fill.style.width = (total ? Math.round(t[k]*100/total) : 0) + "%";
     box.append(h("div",{class:"bar"+(w.has(k)?" win":"")},
       h("div",{class:"lbl"}, h("span",null,(w.has(k)?"🏆 ":"") + n), h("span",null, t[k] + " vote" + (t[k]>1?"s":""))),
       h("div",{class:"track"}, fill)));
   });
   return box;
 }
-
-/* ---------- Rendu ---------- */
-function render(){
-  root.textContent = "";
-  if(isAdmin) renderAdmin(); else renderPlayer();
-}
-
 function voteCard(){
-  const st = room.state || {current:-1};
-  const i = st.current;
-  const list = cats();
-  if(i == null || i < 0 || !list[i]){
-    return h("div",{class:"card center"},
-      h("div",{class:"waiting"},"🍿"),
-      h("p",null,"En attente de la prochaine catégorie…"),
-      h("p",{class:"small"},"Garde cette page ouverte, le vote s'affichera tout seul."));
-  }
-  const cat = list[i];
-  const mine = votesFor(i)[vid];
+  if(!view.name) return h("div",{class:"card center"}, h("div",{class:"waiting"},"🍿"),
+    h("p",null,"En attente de la prochaine catégorie…"),
+    h("p",{class:"small"},"Garde cette page ouverte, le vote s'affichera tout seul."));
+  const mv = isAdmin ? votesFor(view.i)[vid] : myVote();
+  const ok = mv && (isAdmin || (view.got||{})[vid] === mv.t);
   const card = h("div",{class:"card"},
-    h("p",{class:"small center"},"Catégorie " + (i+1) + " / " + list.length),
-    h("div",{class:"catTitle"}, cat.name));
-  if(st.revealed){
-    card.append(bars(i));
-    card.append(h("p",{class:"small center"},"Résultats révélés 🎉"));
+    h("p",{class:"small center"},"Catégorie " + (view.i+1) + " / " + view.total),
+    h("div",{class:"catTitle"}, view.name));
+  if(view.revealed){
+    card.append(bars(view.nominees, view.tally), h("p",{class:"small center"},"Résultats révélés 🎉"));
     return card;
   }
-  nominees(cat).forEach((n,k)=>{
-    card.append(h("button",{class:"nominee"+(mine===k?" sel":""), onclick:()=>vote(i,k)},
-      h("span",{class:"dot"}), h("span",null,n)));
-  });
-  card.append(h("p",{class:"small center"},
-    mine === undefined ? "Touche ton choix. Tu pourras le changer jusqu'à la révélation." : "✅ Vote enregistré. Tu peux encore changer d'avis."));
+  view.nominees.forEach((n,k)=>card.append(h("button",{class:"nominee"+(mv && mv.k===k?" sel":""), onclick:()=>vote(k)},
+    h("span",{class:"dot"}), h("span",null,n))));
+  card.append(h("p",{class:"small center"}, !mv ? "Touche ton choix. Tu pourras le changer jusqu'à la révélation."
+    : ok ? "✅ Vote enregistré. Tu peux encore changer d'avis." : "⏳ Envoi du vote…"));
   return card;
 }
-
-function vote(i,k){
-  if(!room || !room.state || room.state.current !== i || room.state.revealed) return;
-  roomRef.child(`votes/${i}/${vid}`).set(k).catch(e=>alert("Vote non enregistré : " + (e.message||e)));
-}
-
 function renderPlayer(){
-  const me = players()[vid];
-  root.append(h("p",{class:"center small"}, "Room " + code + (me ? " · " + me.name : "")));
-  root.append(voteCard());
-  root.append(h("button",{class:"btn dark",onclick:()=>{ if(confirm("Quitter la room ?")) leave(); }},"Quitter"));
+  root.append(h("p",{class:"center small"}, "Room " + code + " · " + me.name));
+  if(Date.now()-lastSeen > 15000) root.append(h("p",{class:"center small"},"⏳ L'organisateur est déconnecté, on l'attend…"));
+  root.append(voteCard(), h("button",{class:"btn dark",onclick:()=>{ if(confirm("Quitter la room ?")) leave(); }},"Quitter"));
 }
-
 function renderAdmin(){
-  const list = cats(); const st = room.state || {current:-1, revealed:false};
-  const ps = players(); const ids = Object.keys(ps);
-  const link = location.origin + location.pathname + "?room=" + code;
-
-  // Room + partage
+  const list = cats(), st = room.state, ps = room.players, i = st.current;
+  const voted = votesFor(i), ids = Object.keys(ps).filter(id => online(ps[id]) || voted[id]);
+  const u = new URL(location.href); u.searchParams.set("room", code);
   root.append(h("div",{class:"card center"},
-    h("p",{class:"small"},"Code de la room"),
-    h("div",{class:"code"}, code),
+    h("p",{class:"small"},"Code de la room"), h("div",{class:"code"}, code),
     h("div",{class:"toolbar"},
-      h("button",{class:"btn dark",onclick:()=>share(link)},"📤 Partager le lien"),
+      h("button",{class:"btn dark",onclick:()=>share(u.href)},"📤 Partager le lien"),
       h("button",{class:"btn dark",onclick:openEditor},"✏️ Catégories")),
-    h("p",{class:"small"}, ids.length + " connecté" + (ids.length>1?"s":"")),
-    h("div",null, ...ids.map(id => h("span",{class:"pill"}, ps[id].name || "?")))
-  ));
-
-  // Catégorie en cours
-  const i = st.current;
-  if(i != null && i >= 0 && list[i]){
-    const voted = votesFor(i);
-    const live = h("div",{class:"card"},
-      h("h2",null,"🎬 En cours : " + list[i].name),
+    h("p",{class:"small"}, ids.length + " connecté" + (ids.length>1?"s":"") + " · garde cette page ouverte pendant les votes"),
+    h("div",null, ...ids.map(id => h("span",{class:"pill"}, ps[id].name)))));
+  if(list[i]){
+    const live = h("div",{class:"card"}, h("h2",null,"🎬 En cours : " + list[i].name),
       h("p",{class:"small"}, Object.keys(voted).length + " / " + ids.length + " ont voté"),
-      h("div",null, ...ids.map(id => h("span",{class:"pill"+(voted[id]!==undefined?" ok":"")}, (voted[id]!==undefined?"✓ ":"") + (ps[id].name||"?")))));
-    const toggle = h("button",{class:"btn dark",style:"margin-top:10px",onclick:()=>{ showLive=!showLive; render(); }},
-      showLive ? "🙈 Masquer les résultats" : "👁 Voir les résultats en direct");
-    live.append(toggle);
-    if(showLive || st.revealed) live.append(bars(i));
+      h("div",null, ...ids.map(id => h("span",{class:"pill"+(voted[id]?" ok":"")}, (voted[id]?"✓ ":"") + ps[id].name))));
+    if(!st.revealed) live.append(h("button",{class:"btn dark",onclick:()=>{ showLive=!showLive; refresh(); }},
+      showLive ? "🙈 Masquer les résultats" : "👁 Voir les résultats en direct"));
+    if(showLive || st.revealed) live.append(bars(list[i].nominees, tally(i)));
     const tb = h("div",{class:"toolbar",style:"margin-top:12px"});
     if(!st.revealed) tb.append(h("button",{class:"btn",onclick:()=>{
-      if(winners(i).length===0 && !confirm("Personne n'a encore voté. Révéler quand même ?")) return;
-      roomRef.child("state/revealed").set(true);
+      if(!Object.keys(votesFor(i)).length && !confirm("Personne n'a encore voté. Révéler quand même ?")) return;
+      room.state = {current:i, revealed:Date.now()}; changed();
     }},"🏆 Révéler"));
     if(i+1 < list.length) tb.append(h("button",{class:"btn ghost",onclick:()=>openCat(i+1)},"Catégorie suivante ›"));
-    tb.append(h("button",{class:"btn dark",onclick:()=>roomRef.child("state").set({current:-1,revealed:false})},"Fermer"));
-    live.append(tb);
-    root.append(live);
+    tb.append(h("button",{class:"btn dark",onclick:closeCat},"Fermer"));
+    live.append(tb); root.append(live);
   }
-
-  // Mon vote
-  root.append(h("p",{class:"small",style:"margin:18px 4px 0"},"Ton vote"));
-  root.append(voteCard());
-
-  // Liste des catégories
+  root.append(h("p",{class:"small",style:"margin:18px 4px 0"},"Ton vote"), voteCard());
   const lc = h("div",{class:"card"}, h("h2",null,"Catégories"));
   list.forEach((c,k)=>{
-    const done = Object.keys(votesFor(k)).length > 0;
-    const isLive = k === i;
-    lc.append(h("div",{class:"cat"+(isLive?" live":"")},
-      h("span",{class:"name"}, (k+1) + ". " + c.name),
-      isLive ? h("span",{class:"tag live"}, st.revealed ? "révélé" : "en cours")
-             : done ? h("span",{class:"tag done"},"voté") : null,
+    const done = Object.keys(votesFor(k)).length > 0, isLive = k === i;
+    lc.append(h("div",{class:"cat"+(isLive?" live":"")}, h("span",{class:"name"}, (k+1) + ". " + c.name),
+      isLive ? h("span",{class:"tag live"}, st.revealed ? "révélé" : "en cours") : done ? h("span",{class:"tag done"},"voté") : null,
       isLive ? null : h("button",{class:"btn dark",onclick:()=>{
         if(done && !confirm("Cette catégorie a déjà des votes. La rouvrir (les votes sont gardés) ?")) return;
         openCat(k);
       }},"Ouvrir")));
   });
-  lc.append(h("button",{class:"btn red",style:"margin-top:16px",onclick:()=>{
-    if(confirm("Effacer TOUS les votes de la room ?")) roomRef.update({votes:null, state:{current:-1,revealed:false}});
-  }},"Effacer tous les votes"));
-  lc.append(h("button",{class:"btn dark",onclick:()=>{ if(confirm("Quitter l'écran admin ? (la room reste ouverte)")) leave(); }},"Quitter"));
+  lc.append(
+    h("button",{class:"btn red",style:"margin-top:16px",onclick:()=>{ if(confirm("Effacer TOUS les votes de la room ?")) resetVotes(); }},"Effacer tous les votes"),
+    h("button",{class:"btn dark",onclick:()=>{ if(confirm("Quitter ? Les votes s'arrêtent, mais tu pourras reprendre ta room.")) leave(); }},"Quitter"));
   root.append(lc);
 }
-
-function openCat(k){ roomRef.child("state").set({current:k, revealed:false}); window.scrollTo({top:0,behavior:"smooth"}); }
 
 async function share(link){
   const text = "🏆 Les Oscars de la bande : rejoins la room " + code + " pour voter !";
@@ -530,7 +524,7 @@ async function share(link){
 }
 
 /* ---------- Éditeur de catégories ---------- */
-function toText(list){ return list.map(c => c.name + "\n" + nominees(c).map(n=>"- "+n).join("\n")).join("\n\n"); }
+function toText(list){ return list.map(c => c.name + "\n" + c.nominees.map(n=>"- "+n).join("\n")).join("\n\n"); }
 function parseCategories(txt){
   const out = []; let cur = null;
   for(const raw of txt.split("\n")){
@@ -555,23 +549,20 @@ $("#catCancel").onclick = () => $("#modal").classList.remove("on");
 $("#catSave").onclick = async () => {
   const r = parseCategories($("#catText").value);
   if(r.err){ $("#catErr").textContent = r.err; return; }
-  const hasVotes = room && room.votes;
-  if(hasVotes && !confirm("Modifier les catégories efface les votes déjà faits. Continuer ?")) return;
-  await roomRef.update({categories:r.cats, votes:null, state:{current:-1,revealed:false}});
+  if(Object.keys(room.votes).length && !confirm("Modifier les catégories efface les votes déjà faits. Continuer ?")) return;
+  room.categories = r.cats; resetVotes();
   $("#modal").classList.remove("on");
 };
 
 /* ---------- Révélation ---------- */
 function maybeReveal(){
-  const st = room.state || {};
-  const i = st.current;
-  if(!st.revealed || i == null || i < 0 || !cats()[i]) return;
-  const key = code + ":" + i + ":" + (room.createdAt||"");
+  if(!view.revealed || !view.name) return;
+  const key = code + ":" + view.revealed;
   if(lastReveal === key) return;
   lastReveal = key; store("oscars_lastReveal", key);
-  const w = winners(i), noms = nominees(cats()[i]);
-  $("#rvCat").textContent = cats()[i].name;
-  $("#rvWinner").textContent = w.length === 0 ? "Personne… aucun vote !" :
+  const w = winners(view.tally), noms = view.nominees;
+  $("#rvCat").textContent = view.name;
+  $("#rvWinner").textContent = !w.length ? "Personne… aucun vote !" :
     w.length === 1 ? noms[w[0]] : "Égalité !\n" + w.map(k=>noms[k]).join(" & ");
   $("#rvWinner").style.whiteSpace = "pre-line";
   ["#rvWinner","#rvTrophy","#rvClose"].forEach(s=>$(s).classList.remove("show"));
@@ -596,7 +587,8 @@ function confetti(){
     setTimeout(()=>c.remove(), 5500);
   }
 }
-start();
+if(window.mqtt && window.crypto && crypto.subtle) boot();
+else root.append(h("div",{class:"card"}, h("p",null,"L'appli n'a pas fini de se charger. Recharge la page.")));
 </script>
 </body>
 </html>
