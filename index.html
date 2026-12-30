@@ -53,31 +53,30 @@
 <script src="qrcode.js"></script>
 <script>
 /* ===== LES CATÉGORIES : une ligne par catégorie, puis ses choix avec un tiret ===== */
-const CATEGORIES = `Test 1 : le meilleur apéro
-- Pizza
-- Raclette
-- Planche de charcuterie
+const CATEGORIES = `Meilleure photo IA
+- La gueule de Paul à Dax sur le Scénic
+- Jackot et les chaussures de salopard
+- Nono qui fait le brame du cerf
 
-Test 2 : la meilleure saison
-- Été
-- Hiver
-- Printemps
-- Automne
+Meilleure chanson
+- 4 (interprété par Nosh)
+- SRT FUL NWAR
+- Savaya Tatatata Savaya
 
-Test 3 : la meilleure destination
-- La mer
-- La montagne
-- La ville
+Pire conquête en boîte
+- Paul aux Sables
+- La conquête de Nosh au mardi apéro
+- Coco et sa coquine de Dax
 
-Test 4 : le meilleur jour
-- Vendredi
-- Samedi
-- Dimanche
+Meilleur montage photo ou vidéo
+- Noshy Circus
+- Le cerf (Nono)
+- Coco en Jean-Michel Bazire
 
-Test 5 : le meilleur dessert
-- Tiramisu
-- Crêpes
-- Fondant au chocolat`;
+Meilleur snap
+- Nochy en Charlie Chaplin
+- La 3e jambe de Paul sur le pif de Nono
+- Le caca de Carl à Dax`;
 
 /* ---------- Liaison entre téléphones : relais MQTT publics, messages chiffrés avec le code ---------- */
 const Net = (()=>{
@@ -143,7 +142,7 @@ let moi = mem("vote_id"); if(!moi){ moi = Math.random().toString(36).slice(2) + 
 /* ---------- Accueil ---------- */
 function accueil(msg){
   document.body.className = "";
-  const code = h("input",{placeholder:"Code à 6 lettres",maxlength:"6",autocapitalize:"characters",autocomplete:"off","aria-label":"Code"}), e = h("p",{class:"err"}, msg||""), vieux = lit("vote_partie");
+  const code = h("input",{placeholder:"Code à 6 lettres",maxlength:"6",autocapitalize:"characters",autocomplete:"off","aria-label":"Code"}), e = h("p",{class:"err"}, msg||""), vieux = lit("vote_partie2");
   app.replaceChildren(h("div",{class:"tel"}, h("div",{class:"ico"},"🏆"), h("h1",null,"Vote des Oscars"),
     vieux && h("button",{class:"gold",onclick:()=>admin(vieux)},"Reprendre la partie " + vieux.code),
     h("button",{class:vieux?"":"gold",onclick:()=>{ if(vieux && !confirm("Démarrer une nouvelle partie efface les votes de la partie " + vieux.code + ". Continuer ?")) return; nouvelle(); }}, vieux ? "Nouvelle partie" : "Démarrer sur cet ordinateur"),
@@ -152,16 +151,16 @@ function accueil(msg){
     h("button",{onclick:()=>{ const c = propre(code.value); c.length === 6 ? votant(c) : e.textContent = "Le code a 6 lettres."; }},"Rejoindre"), e));
 }
 function reglages(){
-  const t = h("textarea",{rows:"18",spellcheck:"false","aria-label":"Catégories"}), e = h("p",{class:"err"}); t.value = mem("vote_cats") || CATEGORIES;
+  const t = h("textarea",{rows:"18",spellcheck:"false","aria-label":"Catégories"}), e = h("p",{class:"err"}); t.value = mem("vote_cats2") || CATEGORIES;
   app.replaceChildren(h("div",{class:"tel"}, h("h1",null,"Catégories"), h("p",null,"Une ligne par catégorie, puis chaque choix sur sa ligne avec un tiret devant."), t, e,
-    h("button",{class:"gold",onclick:()=>{ const r = decoupe(t.value); if(typeof r === "string") return e.textContent = r; mem("vote_cats", t.value); accueil("Enregistré. Démarre une nouvelle partie pour les utiliser."); }},"Enregistrer"),
-    h("button",{onclick:()=>{ mem("vote_cats", null); t.value = CATEGORIES; }},"Remettre celles d'origine"), h("button",{onclick:()=>accueil()},"Retour")));
+    h("button",{class:"gold",onclick:()=>{ const r = decoupe(t.value); if(typeof r === "string") return e.textContent = r; mem("vote_cats2", t.value); accueil("Enregistré. Démarre une nouvelle partie pour les utiliser."); }},"Enregistrer"),
+    h("button",{onclick:()=>{ mem("vote_cats2", null); t.value = CATEGORIES; }},"Remettre celles d'origine"), h("button",{onclick:()=>accueil()},"Retour")));
 }
 
 /* ---------- Ordinateur : il compte les votes et affiche tout ---------- */
 let P = null, dernier = 0, anime = false, ac = null;   // P.ph : attente, vote, clos, resultat, fin
 function nouvelle(){
-  let c = decoupe(mem("vote_cats") || CATEGORIES); if(typeof c === "string") c = decoupe(CATEGORIES);
+  let c = decoupe(mem("vote_cats2") || CATEGORIES); if(typeof c === "string") c = decoupe(CATEGORIES);
   admin({code:Array.from(crypto.getRandomValues(new Uint32Array(6))).map(x=>LET[x%LET.length]).join(""), ep:Date.now(), v:0, cats:c, i:0, ph:"attente", votes:{}, gagne:{}});
 }
 const votes = () => P.votes[P.i] || (P.votes[P.i] = {});
@@ -186,7 +185,7 @@ function diffuse(){
   if(P.ph === "resultat") m.gagne = P.gagne[P.i];
   Net.send("h", m);
 }
-function maj(){ mem("vote_partie", JSON.stringify(P)); diffuse(); ecran(); }
+function maj(){ mem("vote_partie2", JSON.stringify(P)); diffuse(); ecran(); }
 function va(ph, i){ P.ph = ph; if(i !== undefined) P.i = i; maj(); }
 function suite(){
   if(!P || anime) return;
@@ -260,7 +259,7 @@ function tel(){
 document.addEventListener("visibilitychange", ()=>{ if(document.hidden) return; if(P) diffuse(); else if(V) votant.envoie(); });
 function confettis(){ for(let i=0;i<80;i++){ const c = h("div",{class:"c"}); c.style.cssText = `left:${Math.random()*100}vw;background:${["#f3d58c","#d9b25f","#fff","#b8312f"][i%4]};animation-duration:${2+Math.random()*2.5}s;animation-delay:${Math.random()*.5}s`; document.body.append(c); setTimeout(()=>c.remove(), 5500); } }
 
-const lien = propre(new URLSearchParams(location.search).get("room")), partie = lit("vote_partie");
+const lien = propre(new URLSearchParams(location.search).get("room")), partie = lit("vote_partie2");
 if(!window.mqtt || !window.crypto || !crypto.subtle) app.append(h("p",null,"La page n'a pas fini de se charger. Recharge-la."));
 else if(lien.length === 6) votant(lien);
 else if(mem("vote_role") === "pc" && partie) admin(partie);
