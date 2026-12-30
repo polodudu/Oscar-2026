@@ -42,6 +42,11 @@
   .pop{animation:pop .8s cubic-bezier(.2,1.6,.4,1) both}
   @keyframes pop{from{opacity:0;transform:scale(.5)}}
   .bas{position:fixed;left:0;right:0;bottom:0;padding:18px;display:flex;gap:12px;justify-content:center;font-size:16px}
+  .menu{width:100%;max-width:760px;font-size:17px;text-align:left}.menu h1{font-size:34px;text-align:center;margin-bottom:20px}
+  .grille{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grille button{text-align:left;font-weight:600}.grille small{display:block;font-weight:400;color:var(--muted);font-size:14px;margin-top:3px}.grille .gold small{color:#5a4214}
+  .menu h2{font-size:15px;color:var(--gold2);margin:24px 0 4px;font-weight:600}
+  .ligne{display:flex;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}.ligne span{flex:1;min-width:0}.ligne small{display:block;color:var(--muted);font-size:14px}.ligne button{padding:9px 14px;font-size:15px}
+  @media (max-width:600px){.grille{grid-template-columns:1fr}.lobby{flex-direction:column;text-align:center}.qr{width:60vw}}
   .c{position:fixed;top:-20px;width:10px;height:16px;pointer-events:none;animation:f linear forwards}
   @keyframes f{to{transform:translateY(112vh) rotate(720deg)}}
   @media (prefers-reduced-motion:reduce){.pop{animation:none}.c{display:none}}
@@ -151,23 +156,44 @@ function accueil(msg){
     h("button",{onclick:()=>{ const c = propre(code.value); c.length === 6 ? votant(c) : e.textContent = "Le code a 6 lettres."; }},"Rejoindre"), e));
 }
 function reglages(){
-  const t = h("textarea",{rows:"18",spellcheck:"false","aria-label":"Catégories"}), e = h("p",{class:"err"}); t.value = mem("vote_cats2") || CATEGORIES;
+  const enCours = !!P; vue = enCours ? "cats" : null;
+  const t = h("textarea",{rows:"18",spellcheck:"false","aria-label":"Catégories"}), e = h("p",{class:"err"}); t.value = mem("vote_cats2") || CATEGORIES; if(enCours) document.body.className = "";
   app.replaceChildren(h("div",{class:"tel"}, h("h1",null,"Catégories"), h("p",null,"Une ligne par catégorie, puis chaque choix sur sa ligne avec un tiret devant."), t, e,
-    h("button",{class:"gold",onclick:()=>{ const r = decoupe(t.value); if(typeof r === "string") return e.textContent = r; mem("vote_cats2", t.value); accueil("Enregistré. Démarre une nouvelle partie pour les utiliser."); }},"Enregistrer"),
-    h("button",{onclick:()=>{ mem("vote_cats2", null); t.value = CATEGORIES; }},"Remettre celles d'origine"), h("button",{onclick:()=>accueil()},"Retour")));
+    h("button",{class:"gold",onclick:()=>{ const r = decoupe(t.value); if(typeof r === "string") return e.textContent = r; if(enCours){ if(!confirm("Appliquer ces catégories ? Les votes déjà faits seront effacés, les téléphones restent connectés.")) return; mem("vote_cats2", t.value); P.cats = r; document.body.className = "pc"; return recommence(); }
+      mem("vote_cats2", t.value); accueil("Enregistré. Démarre une nouvelle partie pour les utiliser."); }},"Enregistrer"),
+    h("button",{onclick:()=>{ mem("vote_cats2", null); t.value = CATEGORIES; }},"Remettre celles d'origine"), h("button",{onclick:()=>{ if(!enCours) return accueil(); document.body.className = "pc"; ouvre("menu"); }},"Retour")));
 }
 
 /* ---------- Ordinateur : il compte les votes et affiche tout ---------- */
 let P = null, dernier = 0, anime = false, ac = null;   // P.ph : attente, vote, clos, resultat, fin
+let vue = null;   // par-dessus la partie : menu, qr (inviter), cats
+function ouvre(x){ if(anime) return; vue = x; signe = ""; ecran(); }
+function recommence(){ P.votes = {}; P.gagne = {}; P.ep = Date.now(); vue = null; signe = ""; va("attente", 0); }
+function refais(i){ if(P.votes[i] && Object.keys(P.votes[i]).length && !confirm("Effacer les votes de « " + P.cats[i].nom + " » et recommencer ?")) return; P.votes[i] = {}; delete P.gagne[i]; P.ep = Date.now(); vue = null; signe = ""; va("vote", i); }
+function menu(){
+  const it = (t, d, f, c) => h("button",{class:c||"",onclick:f}, t, h("small",null,d));
+  return h("div",{class:"menu"}, h("h1",null,"Menu"), h("div",{class:"grille"},
+      it("‹ Reprendre", "Retour à l'écran en cours", ()=>ouvre(null), "gold"),
+      it("Inviter des personnes", "Afficher le QR code sans arrêter le vote", ()=>ouvre("qr")),
+      it("Tout recommencer", "Efface les votes, garde les téléphones", ()=>{ if(confirm("Effacer tous les votes et revenir au début ?")) recommence(); }),
+      it("Nouvelle room", "Nouveau code, les téléphones suivent", ()=>{ if(confirm("Créer une nouvelle room ? Les votes de la room " + P.code + " seront effacés.")) nouvelle(); }),
+      it("Modifier les catégories", "Ajouter ou changer des choix", reglages),
+      it("Quitter vers l'accueil", "Tu pourras reprendre cette partie", ()=>{ arrete(); accueil(); })),
+    h("h2",null,"Aller à un vote"), ...P.cats.map((c,i)=>{ const g = P.gagne[i], nv = Object.keys(P.votes[i]||{}).length;
+      return h("div",{class:"ligne"}, h("span",null,(i+1) + ". " + c.nom, h("small",null, g !== undefined ? "🏆 " + c.noms[g] : nv ? pluriel(nv,"vote") : "Pas encore voté")),
+        g !== undefined && h("button",{onclick:()=>{ vue = null; signe = ""; va("resultat", i); }},"Revoir"), h("button",{onclick:()=>refais(i)}, nv ? "Refaire" : "Lancer")); }));
+}
 function nouvelle(){
   let c = decoupe(mem("vote_cats2") || CATEGORIES); if(typeof c === "string") c = decoupe(CATEGORIES);
-  admin({code:Array.from(crypto.getRandomValues(new Uint32Array(6))).map(x=>LET[x%LET.length]).join(""), ep:Date.now(), v:0, cats:c, i:0, ph:"attente", votes:{}, gagne:{}});
+  const code = Array.from(crypto.getRandomValues(new Uint32Array(6))).map(x=>LET[x%LET.length]).join("");
+  if(P) Net.send("h", {v:Date.now()+1, suivant:code});
+  admin({code, ep:Date.now(), v:0, cats:c, i:0, ph:"attente", votes:{}, gagne:{}});
 }
 const votes = () => P.votes[P.i] || (P.votes[P.i] = {});
 const compte = () => { const t = P.cats[P.i].noms.map(()=>0); Object.values(votes()).forEach(x=>t[x.k]++); return t; };
 const vus = new Map();
 function admin(p){
-  P = p; if(P.ph === "clos") P.ph = "vote"; document.body.className = "pc"; vus.clear(); mem("vote_role","pc");
+  P = p; vue = null; signe = ""; if(P.ph === "clos") P.ph = "vote"; document.body.className = "pc"; vus.clear(); mem("vote_role","pc");
   try{ ac = ac || new (window.AudioContext||window.webkitAudioContext)(); ac.resume(); }catch(e){}
   Net.open(P.code, true, m => {
     if(typeof m.id !== "string" || m.id.length > 40 || (!vus.has(m.id) && vus.size > 80)) return;
@@ -176,7 +202,7 @@ function admin(p){
     if(P.ph === "vote" && m.ep === P.ep && m.i === P.i && Number.isInteger(m.k) && P.cats[P.i].noms[m.k] !== undefined && Number.isFinite(m.t) && (!x || m.t > x.t)){ votes()[m.id] = {k:m.k, t:m.t}; return maj(); }
     if(neuf) maj(); else if(Date.now() - dernier > 2500) diffuse();
   }, ()=>{ if(P){ diffuse(); ecran(); } });
-  clearInterval(admin.t); admin.t = setInterval(()=>{ if(Date.now() - dernier > 2500) diffuse(); if(P.ph === "attente") ecran(); }, 3000);
+  clearInterval(admin.t); admin.t = setInterval(()=>{ if(Date.now() - dernier > 2500) diffuse(); ecran(); }, 3000);
   maj();
 }
 function diffuse(){
@@ -188,7 +214,8 @@ function diffuse(){
 function maj(){ mem("vote_partie2", JSON.stringify(P)); diffuse(); ecran(); }
 function va(ph, i){ P.ph = ph; if(i !== undefined) P.i = i; maj(); }
 function suite(){
-  if(!P || anime) return;
+  if(!P || anime || vue === "cats") return;
+  if(vue) return ouvre(null);
   if(P.ph === "attente") return va("vote", 0);
   if(P.ph === "vote") return Object.keys(votes()).length ? revele() : null;
   if(P.ph === "resultat" && P.gagne[P.i] !== undefined) return P.i + 1 < P.cats.length ? va("vote", P.i + 1) : va("fin");
@@ -207,14 +234,15 @@ async function revele(){
 function fete(k){ P.gagne[P.i] = k; if(ac){ bruit(ac.currentTime,2.2,.35,5000,"highpass"); bruit(ac.currentTime,.4,.9,160,"lowpass"); } va("resultat"); confettis(); }
 let signe = "";
 function ecran(){
-  if(anime || !P) return;
-  const c = P.cats[P.i], nv = Object.keys(votes()).length, ici = [...vus.values()].filter(t=>Date.now()-t < 20000).length, s = JSON.stringify([P.code,P.ph,P.i,nv,ici,Net.on,P.gagne]);
+  if(anime || !P || vue === "cats") return;
+  const c = P.cats[P.i], nv = Object.keys(votes()).length, ici = [...vus.values()].filter(t=>Date.now()-t < 20000).length, s = JSON.stringify([P.code,P.ph,P.i,nv,ici,Net.on,P.gagne,vue]);
   if(s === signe && app.childElementCount) return; signe = s;
   const k = []; let bouton = null, autre = null;
-  if(P.ph === "attente"){
+  if(vue === "menu") return app.replaceChildren(menu());
+  if(P.ph === "attente" || vue === "qr"){
     const u = new URL(location.href); u.searchParams.set("room", P.code); const q = qrcode(0,"M"); q.addData(u.href); q.make(); const qr = h("div",{class:"qr"}); qr.innerHTML = q.createSvgTag({cellSize:4,margin:0,scalable:true});
     k.push(h("h1",null,"🏆 À vous de voter"), h("div",{class:"lobby"}, qr, h("div",null, h("p",null,"Scanne avec ton téléphone, ou entre le code"), h("div",{class:"code"}, P.code), h("p",{class:"nb"}, h("b",null,ici), ici>1 ? " téléphones connectés" : " téléphone connecté"))));
-    bouton = "Commencer"; autre = ["Accueil", ()=>{ arrete(); accueil(); }];
+    bouton = vue ? "‹ Retour au vote" : "Commencer";
   } else if(P.ph === "vote"){
     k.push(h("div",{class:"over"}, "Vote " + (P.i+1) + " / " + P.cats.length), h("h1",null,c.nom), h("div",{class:"noms"}, ...c.noms.map(n=>h("div",{class:"nom"},n))), h("p",{class:"nb"}, h("b",null,nv + " / " + Math.max(ici,nv)), nv>1 ? " ont voté" : " a voté"));
     bouton = nv ? "🥁 Révéler" : "En attente des votes…";
@@ -222,16 +250,16 @@ function ecran(){
     const g = P.gagne[P.i], t = compte(); k.push(h("div",{class:"over"}, c.nom));
     if(g === undefined){ const max = Math.max(...t); k.push(h("h1",null,"Égalité !"), h("p",null,"Clique sur le gagnant pour départager."), h("div",{class:"noms"}, ...c.noms.map((n,x)=>t[x]===max ? h("button",{class:"nom",onclick:()=>fete(x)},n) : null))); }
     else { k.push(h("div",{class:"coupe pop"},"🏆"), h("h1",{class:"gagne pop"}, c.noms[g]), h("p",{class:"nb"}, c.noms.map((n,x)=>n + " : " + t[x]).join("  ·  "))); bouton = P.i+1 < P.cats.length ? "Vote suivant ›" : "Terminer ›"; }
-    autre = ["Refaire ce vote", ()=>{ if(!confirm("Effacer les votes de cette catégorie et recommencer ?")) return; P.votes[P.i] = {}; delete P.gagne[P.i]; P.ep = Date.now(); va("vote"); }];
+    autre = ["Refaire ce vote", ()=>refais(P.i)];
   } else {
     k.push(h("h1",null,"🏆 Les gagnants"), h("div",{style:"margin-top:4vh;text-align:left;line-height:2"}, ...P.cats.map((x,i)=>h("div",null, x.nom + " : ", h("b",{style:"color:var(--gold2)"}, x.noms[P.gagne[i]] || "–")))));
-    autre = ["Accueil", ()=>{ arrete(); accueil(); }];
+    autre = ["Tout recommencer", ()=>{ if(confirm("Effacer tous les votes et revenir au début ?")) recommence(); }];
   }
   if(!Net.on) k.push(h("p",{style:"margin-top:2vh"},"⏳ Connexion en cours…"));
-  k.push(h("div",{class:"bas"}, autre && h("button",{onclick:autre[1]},autre[0]), bouton && h("button",{class:"gold",onclick:suite},bouton)));
+  k.push(h("div",{class:"bas"}, h("button",{onclick:()=>ouvre("menu")},"☰ Menu"), autre && h("button",{onclick:autre[1]},autre[0]), bouton && h("button",{class:"gold",onclick:suite},bouton)));
   app.replaceChildren(...k);
 }
-function arrete(){ clearInterval(admin.t); clearInterval(votant.t); Net.close(); P = V = null; signe = ""; mem("vote_role", null); }
+function arrete(){ clearInterval(admin.t); clearInterval(votant.t); Net.close(); P = V = null; vue = null; signe = ""; mem("vote_role", null); }
 addEventListener("keydown", e=>{ if(P && [" ","ArrowRight","PageDown"].includes(e.key)){ e.preventDefault(); if(!e.repeat) suite(); } });
 
 /* ---------- Téléphone ---------- */
@@ -241,7 +269,8 @@ function votant(code){
   app.replaceChildren(h("div",{class:"tel"}, h("div",{class:"ico"},"⏳"), h("p",null,"Connexion à la partie " + code + "…")));
   const coucou = votant.envoie = ()=>{ const x = V && miens[V.ep+":"+V.i]; Net.send("j", x ? {id:moi, ep:V.ep, i:V.i, ...x} : {id:moi}); };
   votant.code = code;
-  Net.open(code, false, m => { if(!Number.isFinite(m.v) || (V && m.v < V.v)) return; const neuf = !V; V = m; if(neuf) coucou(); tel(); }, coucou);
+  Net.open(code, false, m => { if(typeof m.suivant === "string" && propre(m.suivant).length === 6){ history.replaceState(null,"",(()=>{ const u = new URL(location.href); u.searchParams.set("room", m.suivant); return u; })()); return votant(m.suivant); }
+    if(!Number.isFinite(m.v) || (V && m.v < V.v)) return; const neuf = !V; V = m; if(neuf) coucou(); tel(); }, coucou);
   clearInterval(votant.t); votant.t = setInterval(coucou, 4000);
   setTimeout(()=>{ if(!V && votant.code === code && !P){ const on = Net.on; arrete(); accueil(on ? "Aucune partie ouverte avec ce code. Vérifie que l'ordinateur est allumé sur la page de vote." : "Connexion impossible. Essaie un autre réseau (Wi-Fi ou 4G)."); } }, 15000);
 }
@@ -254,6 +283,7 @@ function tel(){
   else if(V.ph === "resultat"){ const g = V.gagne; b.append(h("div",{class:"ico pop"}, g === undefined ? "⚖️" : "🏆"), h("p",null,V.nom), h("h1",{class:"pop"}, g === undefined ? "Égalité !" : V.noms[g])); if(g !== undefined && vuC !== cle){ vuC = cle; confettis(); } }
   else if(V.ph === "fin") b.append(h("div",{class:"ico"},"🎉"), h("h1",null,"Merci d'avoir voté !"));
   else b.append(h("div",{class:"ico"},"🍿"), h("h1",null,"C'est bon, tu es connecté"), h("p",null,"Le vote va s'afficher ici tout seul. Garde cette page ouverte."));
+  b.append(h("button",{style:"margin-top:18px;font-weight:400;font-size:15px",onclick:()=>{ arrete(); history.replaceState(null,"",location.pathname); accueil(); }},"Changer de room"));
   app.replaceChildren(b);
 }
 document.addEventListener("visibilitychange", ()=>{ if(document.hidden) return; if(P) diffuse(); else if(V) votant.envoie(); });
