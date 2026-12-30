@@ -3,234 +3,83 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
 <meta name="theme-color" content="#0c0a07">
-<title>Les Oscars de la bande – Vote</title>
+<title>Vote des Oscars</title>
 <style>
-  :root{
-    --bg:#0c0a07; --card:#17130d; --card2:#211b12; --line:#3a2f1d;
-    --gold:#d9b25f; --gold2:#f3d58c; --text:#f4ecdb; --muted:#a8997c;
-    --red:#b8312f; --green:#4caf7a;
-  }
+  :root{--card:#211b12;--line:#4a3c24;--gold:#d9b25f;--gold2:#f3d58c;--text:#f4ecdb;--muted:#b3a588}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;background:var(--bg);color:var(--text);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-  body{min-height:100vh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
-    background:radial-gradient(ellipse at top,#2a1f0e 0%,var(--bg) 60%)}
-  .wrap{max-width:560px;margin:0 auto;padding:20px 16px 60px}
-  h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;letter-spacing:.04em;
-    text-align:center;color:var(--gold2);margin:10px 0 4px;font-size:30px}
-  .sub{text-align:center;color:var(--muted);margin:0 0 22px;font-size:14px;letter-spacing:.15em;text-transform:uppercase}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}
-  .card h2{margin:0 0 12px;font-size:17px;color:var(--gold2);font-weight:600}
-  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 6px}
-  input,textarea{width:100%;background:var(--card2);color:var(--text);border:1px solid var(--line);
-    border-radius:12px;padding:14px;font-size:17px;font-family:inherit}
-  input:focus,textarea:focus{outline:none;border-color:var(--gold)}
-  textarea{min-height:55vh;font-size:15px;line-height:1.45}
-  button{font:inherit;cursor:pointer;border:none;border-radius:12px;padding:14px 16px;font-size:16px;font-weight:600}
-  .btn{width:100%;background:linear-gradient(180deg,var(--gold2),var(--gold));color:#2a1d05;margin-top:12px}
-  .btn.ghost{background:transparent;color:var(--gold2);border:1px solid var(--gold)}
-  .btn.dark{background:var(--card2);color:var(--text);border:1px solid var(--line)}
-  .btn.red{background:var(--red);color:#fff}
-  .row{display:flex;gap:10px}
-  .row > *{flex:1}
-  .small{font-size:13px;color:var(--muted)}
-  .code{font-family:Georgia,serif;font-size:40px;letter-spacing:.16em;padding-left:.16em;text-align:center;color:var(--gold2);margin:4px 0}
-  .pill{display:inline-block;padding:4px 10px;border-radius:99px;font-size:12px;background:var(--card2);border:1px solid var(--line);color:var(--muted);margin:3px 3px 0 0}
-  .pill.ok{border-color:var(--green);color:var(--green)}
-  .cat{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
-  .cat:first-of-type{border-top:none}
-  .cat .name{flex:1;font-size:15px}
-  .cat button{padding:9px 12px;font-size:14px;width:auto;margin:0}
-  .cat.live .name{color:var(--gold2);font-weight:700}
-  .tag{font-size:11px;padding:3px 7px;border-radius:6px;background:var(--card2);color:var(--muted);white-space:nowrap}
-  .tag.live{background:var(--gold);color:#2a1d05}
-  .tag.done{color:var(--green)}
-  .nominee{width:100%;text-align:left;background:var(--card2);color:var(--text);border:1px solid var(--line);
-    margin:8px 0;padding:16px;font-weight:500;font-size:16px;display:flex;gap:12px;align-items:center}
-  .nominee .dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--muted);flex:none}
-  .nominee.sel{border-color:var(--gold);background:#2c2312}
-  .nominee.sel .dot{border-color:var(--gold);background:var(--gold);box-shadow:inset 0 0 0 4px #2c2312}
-  .catTitle{font-family:Georgia,serif;font-size:24px;color:var(--gold2);text-align:center;margin:4px 0 14px;line-height:1.25}
-  .bar{margin:10px 0}
-  .bar .lbl{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-bottom:5px}
-  .bar .track{height:12px;background:var(--card2);border-radius:99px;overflow:hidden}
-  .bar .fill{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));border-radius:99px;transition:width .5s}
-  .bar.win .lbl{color:var(--gold2);font-weight:700}
-  .center{text-align:center}
-  .err{color:#ff8a80;font-size:14px;margin-top:8px;min-height:1em}
-  .waiting{font-size:60px;text-align:center;margin:20px 0 6px;animation:float 3s ease-in-out infinite}
-  @keyframes float{50%{transform:translateY(-8px)}}
-  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
-  .toolbar button{flex:1;min-width:120px;margin:0}
-  /* révélation */
-  #reveal{position:fixed;inset:0;background:radial-gradient(circle at center,#3b2a0c 0%,#000 75%);
-    display:none;flex-direction:column;align-items:center;justify-content:center;padding:30px;z-index:50;text-align:center}
-  #reveal.on{display:flex}
-  #reveal .goes{font-family:Georgia,serif;font-style:italic;font-size:24px;color:var(--muted);opacity:0;animation:fade 1s .2s forwards}
-  #reveal .cname{font-size:14px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:24px}
-  #reveal .winner{font-family:Georgia,serif;font-size:34px;color:var(--gold2);margin-top:22px;opacity:0;transform:scale(.6);line-height:1.25}
-  #reveal .winner.show{animation:pop .8s cubic-bezier(.2,1.6,.4,1) forwards}
-  #reveal .trophy{font-size:80px;opacity:0}
-  #reveal .trophy.show{animation:fade .6s forwards}
-  #reveal .btn{max-width:260px;opacity:0}
-  #reveal .btn.show{animation:fade .6s forwards}
-  @keyframes fade{to{opacity:1}}
-  @keyframes pop{to{opacity:1;transform:scale(1)}}
-  .confetti{position:fixed;top:-20px;width:8px;height:14px;z-index:51;pointer-events:none;animation:fall linear forwards}
-  @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
-  #modal{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;z-index:40;overflow:auto}
-  #modal.on{display:block}
-  .hidden{display:none!important}
+  html{background:#0c0a07}
+  body{margin:0;min-height:100svh;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:radial-gradient(ellipse at 50% 0,#3a2a0e 0%,#0c0a07 65%) fixed}
+  #app{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 18px}
+  h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;color:var(--gold2);line-height:1.12;margin:0;text-wrap:balance}
+  p{margin:0;color:var(--muted);line-height:1.45}
+  button{font:inherit;cursor:pointer;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:14px 20px;font-weight:600}
+  button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold2);outline-offset:3px}
+  .gold{border:0;background:linear-gradient(180deg,var(--gold2),var(--gold));color:#2a1d05}
+  input,textarea{font:inherit;width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+  .err{color:#ff8a80;min-height:1.4em}
+  /* accueil et téléphone */
+  .tel{width:100%;max-width:440px;display:flex;flex-direction:column;gap:14px;font-size:17px}
+  .tel h1{font-size:32px;margin-bottom:8px}
+  .choix{width:100%;padding:20px 18px;font-size:19px;font-weight:500;border:2px solid var(--line);line-height:1.3}
+  .choix.sel{border-color:var(--gold2);background:#4a3712}
+  .ico{font-size:64px;line-height:1.1}
+  .sep{border-top:1px solid var(--line);margin:10px 0}
+  /* ordinateur */
+  body.pc #app{font-size:clamp(15px,1.6vw,34px);padding:3vh 4vw 90px}
+  .pc h1{font-size:3.2em}
+  .pc .over{letter-spacing:.18em;text-transform:uppercase;color:var(--gold);font-size:.85em;margin-bottom:.6em}
+  .lobby{display:flex;gap:5vw;align-items:center;margin-top:5vh;text-align:left}
+  .qr{background:#fff;padding:1em;border-radius:1em;width:min(40vh,30vw);line-height:0;flex:none}.qr svg{width:100%;height:auto}
+  .code{font-family:Georgia,serif;font-size:4.6em;letter-spacing:.1em;color:var(--gold2);line-height:1.15}
+  .noms{display:flex;flex-wrap:wrap;gap:1.1em;justify-content:center;width:100%;margin:5vh 0 4vh}
+  .nom{flex:1 1 0;min-width:10em;max-width:22em;padding:1.6em 1em;font-size:1.45em;line-height:1.3;border-radius:.8em;border:3px solid var(--line);background:var(--card);font-weight:500;text-wrap:balance;display:flex;align-items:center;justify-content:center}
+  .nb{font-size:1.4em;font-variant-numeric:tabular-nums}.nb b{color:var(--gold2);font-size:1.7em}
+  .roule{font-family:Georgia,serif;font-size:3.6em;min-height:2.6em;display:flex;align-items:center;justify-content:center;color:var(--muted);margin-top:.5em;line-height:1.15}
+  .coupe{font-size:6em;line-height:1.1}
+  .pc h1.gagne{font-size:4.8em;margin:.1em 0 .4em}
+  .pop{animation:pop .8s cubic-bezier(.2,1.6,.4,1) both}
+  @keyframes pop{from{opacity:0;transform:scale(.5)}}
+  .bas{position:fixed;left:0;right:0;bottom:0;padding:18px;display:flex;gap:12px;justify-content:center;font-size:16px}
+  .c{position:fixed;top:-20px;width:10px;height:16px;pointer-events:none;animation:f linear forwards}
+  @keyframes f{to{transform:translateY(112vh) rotate(720deg)}}
+  @media (prefers-reduced-motion:reduce){.pop{animation:none}.c{display:none}}
 </style>
-<link rel="stylesheet" href="ecran.css?3">
 </head>
 <body>
-
-<div class="wrap">
-  <h1>🏆 Les Oscars de la bande</h1>
-  <p class="sub">Vote en direct</p>
-  <div id="root"></div>
-</div>
-
-<div id="modal"><div class="wrap">
-  <div class="card">
-    <h2>Catégories et nominés</h2>
-    <p class="small">Une catégorie par ligne, puis ses nominés en dessous, chacun sur sa ligne en commençant par un tiret « - ».</p>
-    <textarea id="catText" spellcheck="false"></textarea>
-    <div class="err" id="catErr"></div>
-    <div class="row">
-      <button class="btn dark" id="catCancel">Annuler</button>
-      <button class="btn" id="catSave">Enregistrer</button>
-    </div>
-  </div>
-</div></div>
-
-<div id="reveal">
-  <div class="cname" id="rvCat"></div>
-  <div class="goes">And the Oscar goes to…</div>
-  <div class="trophy" id="rvTrophy">🏆</div>
-  <div class="winner" id="rvWinner"></div>
-  <button class="btn" id="rvClose">Continuer</button>
-</div>
-
+<div id="app"></div>
 <script src="mqtt.min.js"></script>
 <script src="qrcode.js"></script>
-
 <script>
-/* =========================================================
-   CATÉGORIES PROPOSÉES À LA CRÉATION D'UNE ROOM
-   (modifiables ensuite directement dans l'appli, écran admin)
-   ========================================================= */
-const DEFAULT_CATEGORIES = `Meilleur snap 2026
-- Nochy en Charlie Chaplin
-- La 3e jambe de Paul sur le pif de Nono
-- Le caca de Carl à Dax
+/* ===== LES CATÉGORIES : une ligne par catégorie, puis ses choix avec un tiret ===== */
+const CATEGORIES = `Test 1 : le meilleur apéro
+- Pizza
+- Raclette
+- Planche de charcuterie
 
-Meilleure soirée 2026
-- Savaya / Dax avec les darons
-- Anniv de Noah
-- 11 Novembre
+Test 2 : la meilleure saison
+- Été
+- Hiver
+- Printemps
+- Automne
 
-Meilleure anecdote 2026 (hors Bali)
-- Nochy qui pisse dans la salle de bain
-- Carl qui passe derrière le gosse et le mari
-- Val qui part vendre des huîtres sans avoir dormi
+Test 3 : la meilleure destination
+- La mer
+- La montagne
+- La ville
 
-Meilleure anecdote de Bali
-- Finir dans le carré d'un des plus gros beach clubs du monde
-- Coco et le seau de pisse
-- Coco enfermé dans les toilettes de l'Omma Club
+Test 4 : le meilleur jour
+- Vendredi
+- Samedi
+- Dimanche
 
-Meilleure anecdote de Dax 2026
-- Les Américains de Nosh
-- La meuf de Matteo en affiche officielle des Ferias
-- La crotte de Carl
+Test 5 : le meilleur dessert
+- Tiramisu
+- Crêpes
+- Fondant au chocolat`;
 
-Pire conquête en boîte 2026
-- Paul aux Sables
-- La conquête de Nosh au mardi apéro
-- Coco et sa coquine de Dax
-
-Anecdote sexuelle la plus drôle
-- Paul et la Balinaise
-- Puta Palma
-- Carl et la MILF
-
-Meilleur texto/vocal 2026
-- Le vocal de Nono du 5 avril
-- Nosh : « ah tu peux te mettre à 4 pattes c'est cool »
-- 16/01 : Nochy ne capte pas la 4G !!
-
-Plus gros chat noir 2026
-- Carlito avec le Genaille
-- Nosh
-- Paul et Carl (bloqués à Bali)
-
-Meilleur footballeur 2026
-- Nono à Gatton
-- Nochy (accession en D1)
-- Maestro Alex6
-
-Meilleure chanson 2026
-- 4 (interprété par Nosh)
-- SRT FUL NWAR
-- Savaya Tatatata Savaya
-
-Meilleur fourcheur de mot
-- Nono
-- Val
-- Paul
-
-Meilleur danseur
-- Sissoko
-- Paul
-- Nono
-
-Plus gros porc
-- Carl
-- Matteo Junior
-
-Le plus défoncé
-- Nosh
-- Val
-
-Meilleure photo IA de l'année
-- La gueule de Paul à Dax sur le Scénic
-- Jackot et les chaussures de salopard
-- Nono qui fait le brame du cerf
-
-Meilleure photo/vidéo montage de l'année
-- Noshy Circus
-- Le cerf (Nono)
-- Coco en Jean-Michel Bazire`;
-
-/* ========================================================= */
-
-const $ = s => document.querySelector(s);
-const root = $("#root");
-
-function store(k, v){ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k, v);}catch(e){ return null; } }
-function h(tag, attrs, ...kids){
-  const e = document.createElement(tag);
-  if(attrs) for(const k in attrs){
-    if(k === "class") e.className = attrs[k];
-    else if(k.startsWith("on")){ if(attrs[k]) e.addEventListener(k.slice(2), attrs[k]); }
-    else if(attrs[k] !== false && attrs[k] != null) e.setAttribute(k, attrs[k]);
-  }
-  for(const c of kids){ if(c == null || c === false) continue; e.append(c instanceof Node ? c : document.createTextNode(String(c))); }
-  return e;
-}
-
-let vid = store("oscars_vid");
-if(!vid){ vid = "v" + Math.random().toString(36).slice(2,10) + Date.now().toString(36); store("oscars_vid", vid); }
-const LETTERS = "ABCDEFGHJKLMNPRSTUVWXYZ", CODE_LEN = 6;
-const cleanCode = s => String(s||"").toUpperCase().replace(/[^A-Z]/g,"").slice(0,CODE_LEN);
-function safeJSON(s){ try{ return JSON.parse(s); }catch(e){ return null; } }
-
-/* ---------- Liaison entre téléphones ----------
-   Relais MQTT publics et gratuits, sans compte. Les messages sont chiffrés
-   avec une clé tirée du code de la room : les relais ne peuvent pas les lire. */
+/* ---------- Liaison entre téléphones : relais MQTT publics, messages chiffrés avec le code ---------- */
 const Net = (()=>{
   const RELAYS = ["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://mqtt.eclipseprojects.io:443/mqtt","wss://demo.tbmq.io:443/mqtt"];
   const local = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && new URLSearchParams(location.search).get("relais");
@@ -241,7 +90,7 @@ const Net = (()=>{
     const k = await crypto.subtle.importKey("raw", enc.encode(code), "PBKDF2", false, ["deriveBits"]);
     const bits = new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", salt:enc.encode("oscars-bande-v1"), iterations:250000}, k, 384));
     key = await crypto.subtle.importKey("raw", bits.slice(0,32), "AES-GCM", false, ["encrypt","decrypt"]);
-    base = "oscars-vote/1/" + [...bits.slice(32)].map(x=>x.toString(16).padStart(2,"0")).join("") + "/";
+    base = "oscars-vote/2/" + [...bits.slice(32)].map(x=>x.toString(16).padStart(2,"0")).join("") + "/";
   }
   return {
     get on(){ return clients.some(c=>c.connected); },
@@ -250,7 +99,7 @@ const Net = (()=>{
       await derive(code); if(g !== gen) return;
       const listen = host ? "j" : "h";
       clients = (local ? [local] : RELAYS).map(u => {
-        const c = mqtt.connect(u, {clientId:"os"+Math.random().toString(36).slice(2,14), keepalive:20, reconnectPeriod:2500, connectTimeout:9000, clean:true, ...(u.includes("tbmq")?{username:"demo"}:{})});
+        const c = mqtt.connect(u, {clientId:"os"+Math.random().toString(36).slice(2,14), keepalive:host?120:25, reconnectPeriod:2500, connectTimeout:9000, clean:true, ...(u.includes("tbmq")?{username:"demo"}:{})});
         c.on("connect", ()=>{ c.subscribe(base+listen); onNet(); });
         c.on("close", onNet); c.on("error", ()=>{});
         c.on("message", async (t,b) => {
@@ -276,326 +125,146 @@ const Net = (()=>{
   };
 })();
 
-/* ---------- État ----------
-   L'admin garde tout sur son téléphone (room) et diffuse ce que les autres doivent voir (view). */
-let room = null, view = null, code = null, isAdmin = false, joined = false;
-let me = {name:"", votes:{}};      // votant : ses votes, par "époque:catégorie"
-let showLive = true, timer = null, lastSig = "", lastSeen = 0;
-let lastReveal = store("oscars_lastReveal") || "";
-
-const cats = () => room.categories;
-const votesFor = i => room.votes[i] || {};
-function tally(i){
-  const t = cats()[i].nominees.map(()=>0);
-  for(const v of Object.values(votesFor(i))) if(t[v.k] !== undefined) t[v.k]++;
-  return t;
+const app = document.getElementById("app");
+function mem(k, v){ try{ if(v === undefined) return localStorage.getItem(k); v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); }catch(e){ return null; } }
+const lit = k => { try{ return JSON.parse(mem(k)); }catch(e){ return null; } };
+function h(t, a, ...kids){ const e = document.createElement(t); for(const k in a||{}) if(k.startsWith("on")) e[k] = a[k]; else e.setAttribute(k, a[k]); e.append(...kids.filter(x=>x != null && x !== false)); return e; }
+const LET = "ABCDEFGHJKLMNPRSTUVWXYZ", propre = s => String(s||"").toUpperCase().replace(/[^A-Z]/g,"").slice(0,6);
+const pluriel = (n, m) => n + " " + m + (n > 1 ? "s" : "");
+function decoupe(txt){
+  const out = []; let c;
+  for(let l of txt.split("\n")){ l = l.trim(); if(!l) continue;
+    if(/^[-–•]/.test(l)){ if(!c) return "Commence par le nom d'une catégorie."; l = l.replace(/^[-–•]\s*/,""); if(l) c.noms.push(l); } else out.push(c = {nom:l, noms:[]}); }
+  const b = out.find(x=>x.noms.length < 2);
+  return b ? "« " + b.nom + " » doit avoir au moins 2 choix." : out.length ? out : "Ajoute au moins une catégorie.";
 }
-function winners(t, pick){ if(pick != null) return [pick]; const max = Math.max(0,...t); return max ? t.map((n,k)=>n===max?k:-1).filter(k=>k>=0) : []; }
-
-function boot(){
-  const urlRoom = cleanCode(new URLSearchParams(location.search).get("room"));
-  const s = safeJSON(store("oscars_session")), mine = safeJSON(store("oscars_room"));
-  if(s && s.admin && mine && (!urlRoom || urlRoom === mine.code)) return host(mine);
-  if(s && !s.admin && s.code && (!urlRoom || urlRoom === s.code)) return join(s.code, store("oscars_name")||"?");
-  renderHome(urlRoom);
-}
+let moi = mem("vote_id"); if(!moi){ moi = Math.random().toString(36).slice(2) + Date.now().toString(36); mem("vote_id", moi); }
 
 /* ---------- Accueil ---------- */
-function renderHome(prefill, message){
-  root.textContent = "";
-  const codeIn = h("input",{placeholder:"Code de la room",maxlength:CODE_LEN,autocapitalize:"characters",autocomplete:"off",autocorrect:"off"});
-  codeIn.value = prefill || "";
-  const nameIn = h("input",{placeholder:"Ton prénom",maxlength:"24",autocomplete:"off",style:"margin-top:10px"});
-  nameIn.value = store("oscars_name") || "";
-  const err = h("div",{class:"err"}, message||"");
-  const mine = safeJSON(store("oscars_room"));
-  const joinBtn = h("button",{class:"btn",onclick:()=>{
-    const c = cleanCode(codeIn.value), n = nameIn.value.trim();
-    if(c.length !== CODE_LEN) return err.textContent = "Le code a " + CODE_LEN + " lettres.";
-    if(!n) return err.textContent = "Entre ton prénom.";
-    store("oscars_name", n);
-    if(mine && mine.code === c) return host(mine);
-    join(c, n);
-  }},"Rejoindre");
-  const adminName = h("input",{placeholder:"Ton prénom, si tu votes ici",maxlength:"24",autocomplete:"off"});
-  const err2 = h("div",{class:"err"});
-  const create = h("button",{class:"btn ghost",onclick:()=>{
-    const n = adminName.value.trim();
-    if(mine && !confirm("Créer une nouvelle room efface la room " + mine.code + " et ses votes. Continuer ?")) return;
-    if(n) store("oscars_name", n);
-    const c = Array.from(crypto.getRandomValues(new Uint32Array(CODE_LEN))).map(x=>LETTERS[x%LETTERS.length]).join("");
-    host({code:c, ep:Date.now(), v:0, categories:parseCategories(DEFAULT_CATEGORIES).cats,
-      state:{current:-1, revealed:0}, votes:{}, players: n ? {[vid]:{name:n, seen:Date.now()}} : {}});
-  }},"Créer une room");
-  root.append(
-    h("div",{class:"card"}, h("h2",null,"Rejoindre la cérémonie"), codeIn, nameIn, err, joinBtn),
-    h("div",{class:"card"}, h("h2",null,"Organisateur"),
-      mine ? h("button",{class:"btn",onclick:()=>host(mine)},"Reprendre ma room " + mine.code) : null,
-      h("p",{class:"small"},"Crée la room sur l'ordinateur à projeter. Laisse le prénom vide si tu votes sur ton téléphone."),
-      adminName, err2, create));
+function accueil(msg){
+  document.body.className = "";
+  const code = h("input",{placeholder:"Code à 6 lettres",maxlength:"6",autocapitalize:"characters",autocomplete:"off","aria-label":"Code"}), e = h("p",{class:"err"}, msg||""), vieux = lit("vote_partie");
+  app.replaceChildren(h("div",{class:"tel"}, h("div",{class:"ico"},"🏆"), h("h1",null,"Vote des Oscars"),
+    vieux && h("button",{class:"gold",onclick:()=>admin(vieux)},"Reprendre la partie " + vieux.code),
+    h("button",{class:vieux?"":"gold",onclick:()=>{ if(vieux && !confirm("Démarrer une nouvelle partie efface les votes de la partie " + vieux.code + ". Continuer ?")) return; nouvelle(); }}, vieux ? "Nouvelle partie" : "Démarrer sur cet ordinateur"),
+    h("button",{onclick:reglages},"Modifier les catégories"), h("div",{class:"sep"}),
+    h("p",null,"Sur téléphone, scanne le QR code de l'ordinateur ou entre le code :"), code,
+    h("button",{onclick:()=>{ const c = propre(code.value); c.length === 6 ? votant(c) : e.textContent = "Le code a 6 lettres."; }},"Rejoindre"), e));
+}
+function reglages(){
+  const t = h("textarea",{rows:"18",spellcheck:"false","aria-label":"Catégories"}), e = h("p",{class:"err"}); t.value = mem("vote_cats") || CATEGORIES;
+  app.replaceChildren(h("div",{class:"tel"}, h("h1",null,"Catégories"), h("p",null,"Une ligne par catégorie, puis chaque choix sur sa ligne avec un tiret devant."), t, e,
+    h("button",{class:"gold",onclick:()=>{ const r = decoupe(t.value); if(typeof r === "string") return e.textContent = r; mem("vote_cats", t.value); accueil("Enregistré. Démarre une nouvelle partie pour les utiliser."); }},"Enregistrer"),
+    h("button",{onclick:()=>{ mem("vote_cats", null); t.value = CATEGORIES; }},"Remettre celles d'origine"), h("button",{onclick:()=>accueil()},"Retour")));
 }
 
-/* ---------- Admin ---------- */
-function host(r){
-  room = r; code = r.code; isAdmin = true; view = null; lastSig = "";
-  store("oscars_session", JSON.stringify({code, admin:true}));
-  save(); start(true, m => {
-    if(typeof m.id !== "string" || m.id.length > 40 || m.id === vid) return;
-    if(m.bye){ if(room.players[m.id]) room.players[m.id].seen = 0; return refresh(); }
-    const isNew = !room.players[m.id];
-    if(isNew && Object.keys(room.players).length >= 60) return;
-    const before = JSON.stringify(votesFor(m.i)[m.id]||0);
-    room.players[m.id] = {name:String(m.n||"?").slice(0,24), seen:Date.now()};
-    const c = cats()[m.i], st = room.state;
-    if(m.ep === room.ep && m.i === st.current && !st.revealed && !st.locked && c && Number.isInteger(m.k) && c.nominees[m.k] !== undefined && Number.isFinite(m.t)){
-      const old = votesFor(m.i)[m.id];
-      if(!old || m.t > old.t) (room.votes[m.i] = room.votes[m.i] || {})[m.id] = {k:m.k, t:m.t};
-    }
-    if(isNew || JSON.stringify(votesFor(m.i)[m.id]||0) !== before) changed(); else refresh();
-  });
-  refresh(true);
+/* ---------- Ordinateur : il compte les votes et affiche tout ---------- */
+let P = null, dernier = 0, anime = false, ac = null;   // P.ph : attente, vote, clos, resultat, fin
+function nouvelle(){
+  let c = decoupe(mem("vote_cats") || CATEGORIES); if(typeof c === "string") c = decoupe(CATEGORIES);
+  admin({code:Array.from(crypto.getRandomValues(new Uint32Array(6))).map(x=>LET[x%LET.length]).join(""), ep:Date.now(), v:0, cats:c, i:0, ph:"attente", votes:{}, gagne:{}});
 }
-function save(){ store("oscars_room", JSON.stringify(room)); }
-function changed(){ if(room.state.pick != null) (room.picks = room.picks || {})[room.state.current] = room.state.pick; save(); broadcast(); refresh(); }
-function broadcast(){
-  room.v = Math.max(Date.now(), room.v + 1);
-  Net.send("h", makeView());
+const votes = () => P.votes[P.i] || (P.votes[P.i] = {});
+const compte = () => { const t = P.cats[P.i].noms.map(()=>0); Object.values(votes()).forEach(x=>t[x.k]++); return t; };
+const vus = new Map();
+function admin(p){
+  P = p; if(P.ph === "clos") P.ph = "vote"; document.body.className = "pc"; vus.clear(); mem("vote_role","pc");
+  try{ ac = ac || new (window.AudioContext||window.webkitAudioContext)(); ac.resume(); }catch(e){}
+  Net.open(P.code, true, m => {
+    if(typeof m.id !== "string" || m.id.length > 40 || (!vus.has(m.id) && vus.size > 80)) return;
+    const neuf = !vus.has(m.id); vus.set(m.id, Date.now());
+    const x = votes()[m.id];
+    if(P.ph === "vote" && m.ep === P.ep && m.i === P.i && Number.isInteger(m.k) && P.cats[P.i].noms[m.k] !== undefined && Number.isFinite(m.t) && (!x || m.t > x.t)){ votes()[m.id] = {k:m.k, t:m.t}; return maj(); }
+    if(neuf) maj(); else if(Date.now() - dernier > 2500) diffuse();
+  }, ()=>{ if(P){ diffuse(); ecran(); } });
+  clearInterval(admin.t); admin.t = setInterval(()=>{ if(Date.now() - dernier > 2500) diffuse(); if(P.ph === "attente") ecran(); }, 3000);
+  maj();
 }
-function makeView(){
-  const i = room.state.current, c = cats()[i], st = room.state;
-  const m = {v:room.v, ep:room.ep, i, total:cats().length, revealed:st.revealed, locked:!!st.locked};
-  if(c){
-    m.name = c.name; m.nominees = c.nominees;
-    m.got = Object.fromEntries(Object.entries(votesFor(i)).map(([id,x])=>[id,x.t])); // accusés de réception, sans le choix
-    if(st.revealed){ m.tally = tally(i); if(st.pick != null) m.pick = st.pick; }
+function diffuse(){
+  dernier = Date.now(); P.v = Math.max(dernier, P.v + 1); const c = P.cats[P.i], m = {v:P.v, ep:P.ep, ph:P.ph, i:P.i, n:P.cats.length};
+  if(P.ph !== "attente" && P.ph !== "fin"){ m.nom = c.nom; m.noms = c.noms; m.recu = Object.fromEntries(Object.entries(votes()).map(([id,x])=>[id,x.t])); }
+  if(P.ph === "resultat") m.gagne = P.gagne[P.i];
+  Net.send("h", m);
+}
+function maj(){ mem("vote_partie", JSON.stringify(P)); diffuse(); ecran(); }
+function va(ph, i){ P.ph = ph; if(i !== undefined) P.i = i; maj(); }
+function suite(){
+  if(!P || anime) return;
+  if(P.ph === "attente") return va("vote", 0);
+  if(P.ph === "vote") return Object.keys(votes()).length ? revele() : null;
+  if(P.ph === "resultat" && P.gagne[P.i] !== undefined) return P.i + 1 < P.cats.length ? va("vote", P.i + 1) : va("fin");
+}
+function bruit(t, d, g, f, type){ const b = ac.createBuffer(1, Math.ceil(ac.sampleRate*d), ac.sampleRate), x = b.getChannelData(0); for(let i=0;i<x.length;i++) x[i] = (Math.random()*2-1)*Math.pow(1-i/x.length,2.5);
+  const s = ac.createBufferSource(), q = ac.createBiquadFilter(), v = ac.createGain(); s.buffer = b; q.type = type; q.frequency.value = f; v.gain.value = g; s.connect(q).connect(v).connect(ac.destination); s.start(t); }
+async function revele(){
+  anime = true; va("clos");
+  const c = P.cats[P.i], T = 4000, t0 = Date.now(), r = h("div",{class:"roule"});
+  app.replaceChildren(h("div",{class:"over"}, c.nom), h("h1",null,"And the Oscar goes to…"), r);
+  if(ac) for(let t=0;t<T/1000;t+=.055) bruit(ac.currentTime+.05+t, .09, .1+.4*(t*1000/T), 450+400*t*1000/T, "lowpass");
+  for(let k=0, p=0; p<1; k++){ p = (Date.now()-t0)/T; r.textContent = c.noms[k%c.noms.length]; await new Promise(ok=>setTimeout(ok, 70 + 420*p*p)); }
+  const t = compte(), max = Math.max(...t), w = t.map((n,k)=>n===max?k:-1).filter(k=>k>=0);
+  anime = false; if(w.length === 1) fete(w[0]); else { delete P.gagne[P.i]; va("resultat"); }
+}
+function fete(k){ P.gagne[P.i] = k; if(ac){ bruit(ac.currentTime,2.2,.35,5000,"highpass"); bruit(ac.currentTime,.4,.9,160,"lowpass"); } va("resultat"); confettis(); }
+let signe = "";
+function ecran(){
+  if(anime || !P) return;
+  const c = P.cats[P.i], nv = Object.keys(votes()).length, ici = [...vus.values()].filter(t=>Date.now()-t < 20000).length, s = JSON.stringify([P.code,P.ph,P.i,nv,ici,Net.on,P.gagne]);
+  if(s === signe && app.childElementCount) return; signe = s;
+  const k = []; let bouton = null, autre = null;
+  if(P.ph === "attente"){
+    const u = new URL(location.href); u.searchParams.set("room", P.code); const q = qrcode(0,"M"); q.addData(u.href); q.make(); const qr = h("div",{class:"qr"}); qr.innerHTML = q.createSvgTag({cellSize:4,margin:0,scalable:true});
+    k.push(h("h1",null,"🏆 À vous de voter"), h("div",{class:"lobby"}, qr, h("div",null, h("p",null,"Scanne avec ton téléphone, ou entre le code"), h("div",{class:"code"}, P.code), h("p",{class:"nb"}, h("b",null,ici), ici>1 ? " téléphones connectés" : " téléphone connecté"))));
+    bouton = "Commencer"; autre = ["Accueil", ()=>{ arrete(); accueil(); }];
+  } else if(P.ph === "vote"){
+    k.push(h("div",{class:"over"}, "Vote " + (P.i+1) + " / " + P.cats.length), h("h1",null,c.nom), h("div",{class:"noms"}, ...c.noms.map(n=>h("div",{class:"nom"},n))), h("p",{class:"nb"}, h("b",null,nv + " / " + Math.max(ici,nv)), nv>1 ? " ont voté" : " a voté"));
+    bouton = nv ? "🥁 Révéler" : "En attente des votes…";
+  } else if(P.ph === "resultat"){
+    const g = P.gagne[P.i], t = compte(); k.push(h("div",{class:"over"}, c.nom));
+    if(g === undefined){ const max = Math.max(...t); k.push(h("h1",null,"Égalité !"), h("p",null,"Clique sur le gagnant pour départager."), h("div",{class:"noms"}, ...c.noms.map((n,x)=>t[x]===max ? h("button",{class:"nom",onclick:()=>fete(x)},n) : null))); }
+    else { k.push(h("div",{class:"coupe pop"},"🏆"), h("h1",{class:"gagne pop"}, c.noms[g]), h("p",{class:"nb"}, c.noms.map((n,x)=>n + " : " + t[x]).join("  ·  "))); bouton = P.i+1 < P.cats.length ? "Vote suivant ›" : "Terminer ›"; }
+    autre = ["Refaire ce vote", ()=>{ if(!confirm("Effacer les votes de cette catégorie et recommencer ?")) return; P.votes[P.i] = {}; delete P.gagne[P.i]; P.ep = Date.now(); va("vote"); }];
+  } else {
+    k.push(h("h1",null,"🏆 Les gagnants"), h("div",{style:"margin-top:4vh;text-align:left;line-height:2"}, ...P.cats.map((x,i)=>h("div",null, x.nom + " : ", h("b",{style:"color:var(--gold2)"}, x.noms[P.gagne[i]] || "–")))));
+    autre = ["Accueil", ()=>{ arrete(); accueil(); }];
   }
-  return m;
+  if(!Net.on) k.push(h("p",{style:"margin-top:2vh"},"⏳ Connexion en cours…"));
+  k.push(h("div",{class:"bas"}, autre && h("button",{onclick:autre[1]},autre[0]), bouton && h("button",{class:"gold",onclick:suite},bouton)));
+  app.replaceChildren(...k);
 }
-function openCat(k){ if(room.picks) delete room.picks[k]; room.state = {current:k, revealed:0}; changed(); window.scrollTo({top:0,behavior:"smooth"}); }
-function closeCat(){ room.state = {current:-1, revealed:0}; changed(); }
-function resetVotes(){ room.votes = {}; room.picks = {}; room.ep = Date.now(); room.state = {current:-1, revealed:0}; changed(); }
+function arrete(){ clearInterval(admin.t); clearInterval(votant.t); Net.close(); P = V = null; signe = ""; mem("vote_role", null); }
+addEventListener("keydown", e=>{ if(P && [" ","ArrowRight","PageDown"].includes(e.key)){ e.preventDefault(); if(!e.repeat) suite(); } });
 
-/* ---------- Votant ---------- */
-function join(c, n){
-  code = c; isAdmin = false; joined = false; room = null; view = null; lastSig = ""; lastSeen = Date.now();
-  const old = safeJSON(store("oscars_votes"));
-  me = {name:n, votes: old && old.code === c ? old.votes : {}};
-  root.textContent = ""; root.append(h("p",{class:"center small"},"Recherche de la room " + c + "…"));
-  start(false, m => {
-    if(!Number.isFinite(m.v) || (view && m.v < view.v)) return;
-    lastSeen = Date.now(); view = m;
-    if(!joined){ joined = true; store("oscars_session", JSON.stringify({code, admin:false})); hello(); }
-    refresh();
-  });
-  const mineCode = c;
-  setTimeout(()=>{ if(!joined && code === mineCode && !isAdmin){
-    const on = Net.on; stop();
-    renderHome(mineCode, on ? "Aucune room ouverte avec ce code. L'organisateur doit avoir l'appli ouverte." : "Connexion impossible. Essaie un autre réseau (Wi-Fi ou 4G)."); } }, 15000);
+/* ---------- Téléphone ---------- */
+let V = null, miens = {}, vuC = "";
+function votant(code){
+  document.body.className = ""; V = null; signe = ""; const s = lit("vote_miens"); miens = s && s.code === code ? s.m : {};
+  app.replaceChildren(h("div",{class:"tel"}, h("div",{class:"ico"},"⏳"), h("p",null,"Connexion à la partie " + code + "…")));
+  const coucou = votant.envoie = ()=>{ const x = V && miens[V.ep+":"+V.i]; Net.send("j", x ? {id:moi, ep:V.ep, i:V.i, ...x} : {id:moi}); };
+  votant.code = code;
+  Net.open(code, false, m => { if(!Number.isFinite(m.v) || (V && m.v < V.v)) return; const neuf = !V; V = m; if(neuf) coucou(); tel(); }, coucou);
+  clearInterval(votant.t); votant.t = setInterval(coucou, 4000);
+  setTimeout(()=>{ if(!V && votant.code === code && !P){ const on = Net.on; arrete(); accueil(on ? "Aucune partie ouverte avec ce code. Vérifie que l'ordinateur est allumé sur la page de vote." : "Connexion impossible. Essaie un autre réseau (Wi-Fi ou 4G)."); } }, 15000);
 }
-const myVote = () => view && me.votes[view.ep + ":" + view.i];
-function hello(){
-  const m = {id:vid, n:me.name}, mv = myVote();
-  if(mv) Object.assign(m, {ep:view.ep, i:view.i, k:mv.k, t:mv.t});
-  Net.send("j", m);
+function tel(){
+  const cle = V.ep+":"+V.i, x = miens[cle], ok = x && (V.recu||{})[moi] === x.t, s = JSON.stringify([V.ph,cle,x,ok,V.gagne]); if(s === signe) return; signe = s;
+  const b = h("div",{class:"tel"});
+  if(V.ph === "vote") b.append(h("p",null,"Vote " + (V.i+1) + " / " + V.n), h("h1",null,V.nom), ...V.noms.map((n,k)=>h("button",{class:"choix"+(x&&x.k===k?" sel":""),"aria-pressed":String(!!x&&x.k===k),onclick:()=>{ miens[cle] = {k, t:Date.now()}; mem("vote_miens", JSON.stringify({code:votant.code, m:miens})); votant.envoie(); tel(); }}, n)),
+    h("p",null, !x ? "Touche ton choix." : ok ? "✅ Vote enregistré. Tu peux encore changer." : "⏳ Envoi…"));
+  else if(V.ph === "clos") b.append(h("div",{class:"ico"},"🥁"), h("h1",null,"Regarde l'écran !"), h("p",null,"Les votes sont clos."));
+  else if(V.ph === "resultat"){ const g = V.gagne; b.append(h("div",{class:"ico pop"}, g === undefined ? "⚖️" : "🏆"), h("p",null,V.nom), h("h1",{class:"pop"}, g === undefined ? "Égalité !" : V.noms[g])); if(g !== undefined && vuC !== cle){ vuC = cle; confettis(); } }
+  else if(V.ph === "fin") b.append(h("div",{class:"ico"},"🎉"), h("h1",null,"Merci d'avoir voté !"));
+  else b.append(h("div",{class:"ico"},"🍿"), h("h1",null,"C'est bon, tu es connecté"), h("p",null,"Le vote va s'afficher ici tout seul. Garde cette page ouverte."));
+  app.replaceChildren(b);
 }
+document.addEventListener("visibilitychange", ()=>{ if(document.hidden) return; if(P) diffuse(); else if(V) votant.envoie(); });
+function confettis(){ for(let i=0;i<80;i++){ const c = h("div",{class:"c"}); c.style.cssText = `left:${Math.random()*100}vw;background:${["#f3d58c","#d9b25f","#fff","#b8312f"][i%4]};animation-duration:${2+Math.random()*2.5}s;animation-delay:${Math.random()*.5}s`; document.body.append(c); setTimeout(()=>c.remove(), 5500); } }
 
-/* ---------- Commun ---------- */
-function start(asHost, recv){
-  clearInterval(timer);
-  Net.open(code, asHost, recv, ()=>{ if(asHost) broadcast(); else hello(); refresh(); })
-    .catch(()=>{ stop(); renderHome("", "Impossible de démarrer la connexion. Recharge la page."); });
-  timer = setInterval(()=>{ if(asHost){ if(room.players[vid]) room.players[vid].seen = Date.now(); broadcast(); } else hello(); refresh(); }, 3000);
-}
-function stop(){ clearInterval(timer); Net.close(); room = view = code = null; isAdmin = joined = false; }
-function leave(){
-  if(!isAdmin) Net.send("j", {id:vid, bye:1});
-  setTimeout(()=>{ stop(); store("oscars_session", null); history.replaceState(null,"",location.pathname); renderHome(""); }, 200);
-}
-document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && code){ if(isAdmin) broadcast(); else hello(); } });
-
-function vote(k){
-  if(isAdmin){
-    const i = room.state.current; if(room.state.revealed || room.state.locked) return;
-    (room.votes[i] = room.votes[i] || {})[vid] = {k, t:Date.now()}; return changed();
-  }
-  if(!view || view.revealed || view.locked) return;
-  me.votes[view.ep + ":" + view.i] = {k, t:Date.now()};
-  store("oscars_votes", JSON.stringify({code, votes:me.votes}));
-  hello(); refresh();
-}
-const online = p => Date.now() - p.seen < 15000;
-
-// On ne redessine que si quelque chose de visible a changé
-function refresh(force){
-  if(!code || (!isAdmin && !joined)) return;
-  if(isAdmin) view = makeView();
-  const sig = JSON.stringify(isAdmin
-    ? [Net.on, showLive, room.state, room.votes, room.categories, Object.entries(room.players).map(([id,p])=>[id,p.name,online(p)])]
-    : [Net.on, Date.now()-lastSeen > 15000, {...view, v:0, got:(view.got||{})[vid]}, myVote()]);
-  if(!force && sig === lastSig) return;
-  lastSig = sig;
-  root.textContent = "";
-  if(!Net.on) root.append(h("p",{class:"center small"},"⏳ Connexion en cours…"));
-  if(isAdmin) renderAdmin(); else renderPlayer();
-  if(isAdmin && bigOn){ if(!busy) drawBig(); lastReveal = code + ":" + room.state.revealed; return; }
-  maybeReveal();
-}
-
-function bars(noms, t, pick){
-  const total = t.reduce((a,b)=>a+b,0), w = new Set(winners(t, pick)), box = h("div");
-  noms.forEach((n,k)=>{
-    const fill = h("div",{class:"fill"}); fill.style.width = (total ? Math.round(t[k]*100/total) : 0) + "%";
-    box.append(h("div",{class:"bar"+(w.has(k)?" win":"")},
-      h("div",{class:"lbl"}, h("span",null,(w.has(k)?"🏆 ":"") + n), h("span",null, t[k] + " vote" + (t[k]>1?"s":""))),
-      h("div",{class:"track"}, fill)));
-  });
-  return box;
-}
-function voteCard(){
-  if(!view.name) return h("div",{class:"card center"}, h("div",{class:"waiting"},"🍿"),
-    h("p",null,"En attente de la prochaine catégorie…"),
-    h("p",{class:"small"},"Garde cette page ouverte, le vote s'affichera tout seul."));
-  const mv = isAdmin ? votesFor(view.i)[vid] : myVote();
-  const ok = mv && (isAdmin || (view.got||{})[vid] === mv.t);
-  const card = h("div",{class:"card"},
-    h("p",{class:"small center"},"Catégorie " + (view.i+1) + " / " + view.total),
-    h("div",{class:"catTitle"}, view.name));
-  if(view.revealed){
-    card.append(bars(view.nominees, view.tally, view.pick), h("p",{class:"small center"},"Résultats révélés 🎉"));
-    return card;
-  }
-  if(view.locked){ card.append(h("div",{class:"waiting"},"🥁"), h("p",{class:"center"},"Les votes sont clos. Regarde le grand écran !")); return card; }
-  view.nominees.forEach((n,k)=>card.append(h("button",{class:"nominee"+(mv && mv.k===k?" sel":""), onclick:()=>vote(k)},
-    h("span",{class:"dot"}), h("span",null,n))));
-  card.append(h("p",{class:"small center"}, !mv ? "Touche ton choix. Tu pourras le changer jusqu'à la révélation."
-    : ok ? "✅ Vote enregistré. Tu peux encore changer d'avis." : "⏳ Envoi du vote…"));
-  return card;
-}
-function renderPlayer(){
-  root.append(h("p",{class:"center small"}, "Room " + code + " · " + me.name));
-  if(Date.now()-lastSeen > 15000) root.append(h("p",{class:"center small"},"⏳ L'organisateur est déconnecté, on l'attend…"));
-  root.append(voteCard(), h("button",{class:"btn dark",onclick:()=>{ if(confirm("Quitter la room ?")) leave(); }},"Quitter"));
-}
-function renderAdmin(){
-  const list = cats(), st = room.state, ps = room.players, i = st.current;
-  const voted = votesFor(i), ids = Object.keys(ps).filter(id => online(ps[id]) || voted[id]);
-  root.append(h("div",{class:"card center"},
-    h("p",{class:"small"},"Code de la room"), h("div",{class:"code"}, code),
-    h("div",{class:"toolbar"},
-      h("button",{class:"btn dark",onclick:()=>share(joinLink())},"📤 Partager le lien"),
-      h("button",{class:"btn dark",onclick:openEditor},"✏️ Catégories"),
-      h("button",{class:"btn dark",onclick:openVideos},"🎬 Photos et vidéos")),
-    h("button",{class:"btn",onclick:openBig},"📺 Lancer le grand écran"),
-    h("p",{class:"small"}, ids.length + " connecté" + (ids.length>1?"s":"") + " · garde cette page ouverte pendant les votes"),
-    h("div",null, ...ids.map(id => h("span",{class:"pill"}, ps[id].name)))));
-  if(list[i]){
-    const live = h("div",{class:"card"}, h("h2",null,"🎬 En cours : " + list[i].name),
-      h("p",{class:"small"}, Object.keys(voted).length + " / " + ids.length + " ont voté"),
-      h("div",null, ...ids.map(id => h("span",{class:"pill"+(voted[id]?" ok":"")}, (voted[id]?"✓ ":"") + ps[id].name))));
-    if(!st.revealed) live.append(h("button",{class:"btn dark",onclick:()=>{ showLive=!showLive; refresh(); }},
-      showLive ? "🙈 Masquer les résultats" : "👁 Voir les résultats en direct"));
-    if(showLive || st.revealed) live.append(bars(list[i].nominees, tally(i), st.pick));
-    const tb = h("div",{class:"toolbar",style:"margin-top:12px"});
-    if(!st.revealed) tb.append(h("button",{class:"btn",onclick:()=>{
-      if(!Object.keys(votesFor(i)).length && !confirm("Personne n'a encore voté. Révéler quand même ?")) return;
-      room.state = {current:i, revealed:Date.now()}; changed();
-    }},"🏆 Révéler"));
-    if(i+1 < list.length) tb.append(h("button",{class:"btn ghost",onclick:()=>openCat(i+1)},"Catégorie suivante ›"));
-    tb.append(h("button",{class:"btn dark",onclick:closeCat},"Fermer"));
-    live.append(tb); root.append(live);
-  }
-  root.append(...(ps[vid] ? [h("p",{class:"small",style:"margin:18px 4px 0"},"Ton vote"), voteCard()] : []));
-  const lc = h("div",{class:"card"}, h("h2",null,"Catégories"));
-  list.forEach((c,k)=>{
-    const done = Object.keys(votesFor(k)).length > 0, isLive = k === i;
-    lc.append(h("div",{class:"cat"+(isLive?" live":"")}, h("span",{class:"name"}, (k+1) + ". " + c.name),
-      isLive ? h("span",{class:"tag live"}, st.revealed ? "révélé" : "en cours") : done ? h("span",{class:"tag done"},"voté") : null,
-      isLive ? null : h("button",{class:"btn dark",onclick:()=>{
-        if(done && !confirm("Cette catégorie a déjà des votes. La rouvrir (les votes sont gardés) ?")) return;
-        openCat(k);
-      }},"Ouvrir")));
-  });
-  lc.append(
-    h("button",{class:"btn red",style:"margin-top:16px",onclick:()=>{ if(confirm("Effacer TOUS les votes de la room ?")) resetVotes(); }},"Effacer tous les votes"),
-    h("button",{class:"btn dark",onclick:()=>{ if(confirm("Quitter ? Les votes s'arrêtent, mais tu pourras reprendre ta room.")) leave(); }},"Quitter"));
-  root.append(lc);
-}
-
-async function share(link){
-  const text = "🏆 Les Oscars de la bande : rejoins la room " + code + " pour voter !";
-  try{ if(navigator.share){ await navigator.share({title:"Oscars de la bande", text, url:link}); return; } }catch(e){ return; }
-  try{ await navigator.clipboard.writeText(link); alert("Lien copié :\n" + link); }catch(e){ prompt("Copie ce lien :", link); }
-}
-
-/* ---------- Éditeur de catégories ---------- */
-function toText(list){ return list.map(c => c.name + "\n" + c.nominees.map(n=>"- "+n).join("\n")).join("\n\n"); }
-function parseCategories(txt){
-  const out = []; let cur = null;
-  for(const raw of txt.split("\n")){
-    const line = raw.trim(); if(!line) continue;
-    if(/^[-–•]/.test(line)){
-      const n = line.replace(/^[-–•]\s*/,"").trim();
-      if(!cur) return {err:"Le nominé « "+n+" » n'a pas de catégorie au-dessus."};
-      if(n) cur.nominees.push(n);
-    } else { cur = {name:line, nominees:[]}; out.push(cur); }
-  }
-  const bad = out.find(c=>c.nominees.length < 2);
-  if(bad) return {err:"« "+bad.name+" » doit avoir au moins 2 nominés."};
-  if(!out.length) return {err:"Aucune catégorie."};
-  return {cats:out};
-}
-function openEditor(){
-  $("#catText").value = toText(cats());
-  $("#catErr").textContent = "";
-  $("#modal").classList.add("on");
-}
-$("#catCancel").onclick = () => $("#modal").classList.remove("on");
-$("#catSave").onclick = async () => {
-  const r = parseCategories($("#catText").value);
-  if(r.err){ $("#catErr").textContent = r.err; return; }
-  if(Object.keys(room.votes).length && !confirm("Modifier les catégories efface les votes déjà faits. Continuer ?")) return;
-  room.categories = r.cats; resetVotes();
-  $("#modal").classList.remove("on");
-};
-
-/* ---------- Révélation ---------- */
-function maybeReveal(){
-  if(!view.revealed || !view.name) return;
-  const key = code + ":" + view.revealed;
-  if(lastReveal === key) return;
-  lastReveal = key; store("oscars_lastReveal", key);
-  const w = winners(view.tally, view.pick), noms = view.nominees;
-  $("#rvCat").textContent = view.name;
-  $("#rvWinner").textContent = !w.length ? "Personne… aucun vote !" :
-    w.length === 1 ? noms[w[0]] : "Égalité !\n" + w.map(k=>noms[k]).join(" & ");
-  $("#rvWinner").style.whiteSpace = "pre-line";
-  ["#rvWinner","#rvTrophy","#rvClose"].forEach(s=>$(s).classList.remove("show"));
-  const goes = document.querySelector("#reveal .goes");
-  goes.style.animation = "none"; void goes.offsetWidth; goes.style.animation = "";
-  $("#reveal").classList.add("on");
-  setTimeout(()=>{ $("#rvTrophy").classList.add("show"); }, 1600);
-  setTimeout(()=>{ $("#rvWinner").classList.add("show"); confetti(); if(navigator.vibrate) navigator.vibrate([80,60,160]); }, 2600);
-  setTimeout(()=>{ $("#rvClose").classList.add("show"); }, 3800);
-}
-$("#rvClose").onclick = () => $("#reveal").classList.remove("on");
-
-function confetti(){
-  const colors = ["#f3d58c","#d9b25f","#ffffff","#b8312f","#fff2c4"];
-  for(let i=0;i<70;i++){
-    const c = document.createElement("div"); c.className = "confetti";
-    c.style.left = Math.random()*100 + "vw";
-    c.style.background = colors[i % colors.length];
-    c.style.animationDuration = (2 + Math.random()*2.5) + "s";
-    c.style.animationDelay = (Math.random()*0.6) + "s";
-    document.body.append(c);
-    setTimeout(()=>c.remove(), 5500);
-  }
-}
-</script>
-<script src="ecran.js?2"></script>
-<script>
-if(window.mqtt && window.crypto && crypto.subtle) boot();
-else root.append(h("div",{class:"card"}, h("p",null,"L'appli n'a pas fini de se charger. Recharge la page.")));
+const lien = propre(new URLSearchParams(location.search).get("room")), partie = lit("vote_partie");
+if(!window.mqtt || !window.crypto || !crypto.subtle) app.append(h("p",null,"La page n'a pas fini de se charger. Recharge-la."));
+else if(lien.length === 6) votant(lien);
+else if(mem("vote_role") === "pc" && partie) admin(partie);
+else accueil();
 </script>
 </body>
 </html>
